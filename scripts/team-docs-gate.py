@@ -30,7 +30,6 @@ TEAM_RULES: tuple[TeamRule, ...] = (
             "products/vityo_app/lib/src/editor/",
             "products/vityo_app/lib/src/frontend_shell/",
             "products/vityo_app/lib/src/language/",
-            "prototype/",
         ),
     ),
     TeamRule(
@@ -73,9 +72,6 @@ TEAM_RULES: tuple[TeamRule, ...] = (
         Path("docs/teams/THEME-UX-RUNBOOK.md"),
         (
             "products/vityo_app/lib/src/theme/",
-            "prototype/editor.css",
-            "prototype/styles.css",
-            "prototype/theme-config.example.jsonc",
         ),
     ),
     TeamRule(

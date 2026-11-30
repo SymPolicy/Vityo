@@ -217,8 +217,6 @@ def main() -> int:
     ui_dirs = [
         "products/vityo_app/lib/src/view_ide/",
         "products/vityo_app/lib/src/view_render/",
-        "prototype/editor.js",
-        "prototype/editor-modules/",
     ]
     brand_violations = []
     for ui_dir in ui_dirs:

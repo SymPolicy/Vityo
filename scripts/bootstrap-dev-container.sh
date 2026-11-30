@@ -75,23 +75,17 @@ run_container() {
     startup="true"
   fi
 
-  DEV_PORT="$(python3 -c 'import json,sys;print(json.load(open("prototype/dev-endpoint.json"))["port"])' 2>/dev/null)"
-  if [[ -z "$DEV_PORT" || ! "$DEV_PORT" =~ ^[0-9]+$ ]]; then
-    echo "error: prototype/dev-endpoint.json missing or invalid port" >&2
-    exit 1
-  fi
 
   log "launching container $CONTAINER_NAME"
   docker run --rm -it \
     --name "$CONTAINER_NAME" \
     -u "$(id -u):$(id -g)" \
     -e HOME=/tmp/styio-home \
-    -e VITYO_EDITOR_URL="http://127.0.0.1:${DEV_PORT}/editor" \
     -e VITYO_ANDROID_PROFILES="$ANDROID_PROFILES" \
     -e VITYO_ANDROID_DEFAULT_PROFILE="$ANDROID_DEFAULT_PROFILE" \
     -v "$ROOT:/workspace/vityo-nightly" \
     -w /workspace/vityo-nightly \
-    -p "${DEV_PORT}:${DEV_PORT}" \
+    
     "$IMAGE_NAME" \
     bash -lc "mkdir -p \"\$HOME\" && ${startup} && exec bash"
 }
