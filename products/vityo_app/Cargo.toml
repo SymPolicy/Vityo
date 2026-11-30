@@ -1,0 +1,51 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/vityo-kernel",
+  "crates/vityo-workspace",
+  "crates/vityo-agent-host",
+  "crates/vityo-runtime",
+  "crates/vityo-core",
+  "crates/vityo-editor",
+  "crates/vityo-flow",
+  "crates/vityo-workbench",
+  "crates/vityo-theme",
+  "crates/vityo-ui",
+  "crates/vityo-app",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
+[workspace.dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.14" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["runtime_shaders", "font-kit"] }
+log = "0.4"
+rusqlite = { version = "0.37", features = ["bundled"] }
+portable-pty = "0.9"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+libc = "0.2"
+keyring = { version = "=4.2.0", default-features = false, features = ["v1"] }
+notify = "8.2"
+thiserror = "2.0"
+tracing = "0.1"
+uuid = { version = "1.18", features = ["serde", "v4"] }
+unicode-segmentation = "1.13"
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Memory",
+  "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+] }

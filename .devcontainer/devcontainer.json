@@ -1,0 +1,25 @@
+{
+  "name": "Vityo",
+  "build": {
+    "dockerfile": "../docker/dev-env.Dockerfile",
+    "context": "..",
+    "args": {
+      "INCLUDE_ANDROID": "1",
+      "ANDROID_PROFILES": "android-35,android-36",
+      "ANDROID_DEFAULT_PROFILE": "android-36"
+    }
+  },
+  "remoteUser": "styio",
+  "workspaceFolder": "/workspace/vityo-nightly",
+  "forwardPorts": [
+    4180
+  ],
+  "postCreateCommand": "./scripts/bootstrap-workspace.sh --platforms web,linux,android",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}

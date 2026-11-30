@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "provider": "deepseek",
+  "endpoint_base": "https://api.deepseek.com/v1",
+  "candidates": ["deepseek-flash", "deepseek-v4-pro"],
+  "default_model": "deepseek-flash",
+  "context_tokens": 1000000,
+  "output_tokens": 32768,
+  "supports_tools": true,
+  "max_concurrency": 4
+}

@@ -1,0 +1,15 @@
+[package]
+name = "vityo-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui.workspace = true
+vityo-theme = { path = "../vityo-theme" }
+unicode-segmentation.workspace = true
+
+[lints]
+workspace = true

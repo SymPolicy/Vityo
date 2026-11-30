@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "platform": "windows",
+  "product": "vityo",
+  "package_format": "zip-powershell",
+  "client": {
+    "target": "x86_64-pc-windows-msvc",
+    "source_relative_path": "products/vityo_app/target/release/vityo.exe",
+    "package_relative_path": "vityo.exe",
+    "required_runtime_libraries": ["vcruntime140.dll"]
+  },
+  "coding_agent": {
+    "target": "x86_64-pc-windows-msvc",
+    "source_relative_path": "products/vityo_coding_agent/target/release/vityo-coding-agent.exe",
+    "package_relative_path": "components/vityo-coding-agent.exe",
+    "required_runtime_libraries": ["vcruntime140.dll"]
+  },
+  "pafio": {
+    "target": "x86_64-pc-windows-msvc",
+    "package_relative_path": "components/pafio.exe",
+    "required_runtime_libraries": ["vcruntime140.dll"],
+    "discovery": "explicit-configured-bundled-or-path"
+  },
+  "rust_notices_path": "licenses/RUST-THIRD-PARTY-NOTICES.txt",
+  "signing": {"status": "explicit-gap", "reason": "Nightly Authenticode signing credentials are not configured."},
+  "automatic_updates": false
+}

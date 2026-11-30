@@ -1,0 +1,20 @@
+[package]
+name = "vityo-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libc.workspace = true
+portable-pty.workspace = true
+vityo-agent-host = { path = "../vityo-agent-host" }
+vityo-kernel = { path = "../vityo-kernel" }
+vityo-workspace = { path = "../vityo-workspace" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[lints]
+workspace = true

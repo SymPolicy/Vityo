@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "platform": "macos",
+  "product": "vityo",
+  "package_format": "app-bundle",
+  "build_relative_path": "products/vityo_app/target/release/Vityo.app",
+  "client": {
+    "target": "native-apple-darwin",
+    "source_relative_path": "products/vityo_app/target/release/vityo",
+    "package_relative_path": "Contents/MacOS/vityo"
+  },
+  "coding_agent": {
+    "target": "native-apple-darwin",
+    "source_relative_path": "products/vityo_coding_agent/target/release/vityo-coding-agent",
+    "package_relative_path": "Contents/Helpers/vityo-coding-agent"
+  },
+  "pafio": {
+    "target": "native-apple-darwin",
+    "package_relative_path": "Contents/Helpers/pafio",
+    "discovery": "explicit-configured-bundled-or-path"
+  },
+  "icon_source_relative_path": "products/vityo_app/assets/icons/vityo_512.png",
+  "icon_package_relative_path": "Contents/Resources/Vityo.icns",
+  "installer_definition": "packaging/macos/build-app-bundle.sh",
+  "rust_notices_path": "Contents/Resources/licenses/RUST-THIRD-PARTY-NOTICES.txt",
+  "signing": {
+    "status": "ad-hoc-local",
+    "local_command": "codesign --force --deep --sign - products/vityo_app/target/release/Vityo.app",
+    "distribution_gap": "Nightly Developer ID and notarization credentials are not configured."
+  },
+  "automatic_updates": false
+}

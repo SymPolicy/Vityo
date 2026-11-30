@@ -1,0 +1,109 @@
+# OS and editor state
+.DS_Store
+/.idea/
+/.vscode/
+/.cursor/
+.idea/
+.vscode/
+.cursor/
+
+# Local secrets and credentials
+/.env
+/.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python caches and local environments
+**/__pycache__/
+*.py[cod]
+/.venv/
+/venv/
+**/.cache/
+**/.mypy_cache/
+__pycache__/
+.venv/
+venv/
+.cache/
+.mypy_cache/
+
+# Dependency payloads
+**/node_modules/
+node_modules/
+
+# Local upstream source checkouts
+/sources/
+
+# Generated artifacts and build outputs
+**/.artifacts/
+**/.dart_tool/
+**/.gradle/
+**/.next/
+**/.nuxt/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.turbo/
+**/build/
+/products/vityo_app/target/
+/products/vityo_app/output/playwright/
+/build-*/
+**/coverage/
+/.coverage
+**/dist/
+/*.tmp
+/*.log
+/tmp/
+.pytest_cache/
+.ruff_cache/
+build/
+build-*/
+tmp/
+*.tmp
+*.log
+
+# Shared cross-repo tracked-fixture negate rules
+docs/audit/defects/
+!docs/**/build/
+!docs/**/build/**
+!docs/**/build-*/
+!docs/**/build-*/**
+!docs/**/tmp/
+!docs/**/tmp/**
+!docs/**/*.tmp
+!docs/**/*.log
+!products/vityo_app/test/**/build/
+!products/vityo_app/test/**/build/**
+!products/vityo_app/test/**/build-*/
+!products/vityo_app/test/**/build-*/**
+!products/vityo_app/test/**/tmp/
+!products/vityo_app/test/**/tmp/**
+!products/vityo_app/test/**/*.tmp
+!products/vityo_app/test/**/*.log
+
+# Better Plan runtime lock state is host-local; never commit it.
+**/.better-plan.lock
+
+# Ephemeral browser-tool captures are host-local state.
+products/vityo_app/.playwright-cli/
+
+# Signing credentials and signature databases are never committable,
+# anywhere in the repository (hoisted from the retired frontend tree).
+**/*.keystore
+**/*.jks
+**/.sconsign.dblite
+/.impeccable/
+/reference-images/
+/artifacts/
+/docs/review/interactive-editor-input/*.png
+/docs/review/interactive-editor-input/*.jpg
+/prototype/*.png
+
+# Generated diagnostics and test-failure dumps must never enter an
+# outgoing range; they are mirrored by scripts/vityo_privacy.py exclusions.
+products/vityo_app/test/failures/
+*.trace
+*.jsonl
+
+# internal delivery-programme state, never part of the published tree
+docs/plans/
