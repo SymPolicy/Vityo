@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-08-31
 
-**Status:** Proposed product-improvement source. This document prioritizes future closures; it does not authorize implementation or replace Better Plan execution state.
+**Status:** Proposed product-improvement source. This document prioritizes future closures; it does not authorize implementation or replace internal planning execution state.
 
 ## 1. Outcome And Scope
 
@@ -339,7 +339,7 @@ Only the arrows above are proposed execution prerequisites. Work in the same fro
 independent and own disjoint paths. In particular, editor, upstream language-contract, and Agent
 safety closures may begin after the shared evidence contract without waiting for each other.
 
-When implementation is authorized, each `P*-*` closure must become its own Better Plan task group
+When implementation is authorized, each `P*-*` closure must become its own internal planning task group
 bound to one examined capability. Do not create one repository-wide group. Each group must freeze
 focused regression once, run it once after verification, and defer the full regression to its final
 validation node.
@@ -381,4 +381,4 @@ major capability. Update this document only when the ordering, acceptance bounda
 change. Record detailed current-state movement in
 [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md), stable completed outcomes in
 [Vityo-Delivered-Design-Baseline.md](./Vityo-Delivered-Design-Baseline.md), and executable work only
-in the canonical Better Plan workspace.
+in the canonical internal planning workspace.

@@ -12,7 +12,7 @@
 
 ## 1. Scope
 
-This document is the owner register for current gaps. Transient Better Plan workflow state and
+This document is the owner register for current gaps. Transient internal planning workflow state and
 execution ordering stay outside the repository; maintained engineering requirements and commands
 remain in product documents and the test catalog.
 
@@ -157,7 +157,7 @@ workspace-transaction enforcement.
 |---|---|---|---|
 | M6 IDE hardening | Validation needed | Vityo | Product-level full UI, contract, sample matrix, and workflow gates. |
 | Runtime event product completeness | Partially implemented | Vityo | `StyioServiceRuntimeSession` emits lifecycle events and metadata-only `StyioServiceRuntimeStatusSnapshot` values that expose provider manifest state plus diagnostics/completion/hover/semantic-token capability states and counts without raw language payloads. Interaction now has `LanguageServiceStatusSurface` to project those snapshots into UI-consumable status models without rendering ownership. `AppBootstrap`, `ShellRuntimeModel`, and `EditorSurface` now carry and render that status in the real editor language pane, with a widget-test anchor for the status card surface. Remaining closure: validate the full app flow against a real asynchronous StyioService update on every supported platform. |
-| Two-track Better Plan documentation routing | Resolved | Vityo | `docs/plan/` is the canonical workflow root and contains an IDE delivery track plus a first-party companion-runtime delivery track for one Vityo product. Current owner facts stay in design, contract, ADR, review, and validation documents; the current Better Plan tool validates the root manifest, both state files, and requirement labels. |
+| Two-track internal planning documentation routing | Resolved | Vityo | `docs/plan/` is the canonical workflow root and contains an IDE delivery track plus a first-party companion-runtime delivery track for one Vityo product. Current owner facts stay in design, contract, ADR, review, and validation documents; the current internal planning tool validates the root manifest, both state files, and requirement labels. |
 
 ## 9. Plan and Owner Routing Rule
 

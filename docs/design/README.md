@@ -20,7 +20,7 @@ in `docs/plan/`.
 
 ## Planning Boundary
 
-`docs/design/` owns current product and architecture facts. `docs/plan/` owns Better Plan workflow
+`docs/design/` owns current product and architecture facts. `docs/plan/` owns internal planning workflow
 state and contains exactly two delivery tracks for one Vityo product: the IDE and its first-party
 companion Coding Agent runtime.
 

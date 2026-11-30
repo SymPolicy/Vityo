@@ -11,7 +11,7 @@
 This document records work that has already been closed at the design, adapter-surface, code-anchor, or test-anchor level.
 
 It is not a fresh validation report. It preserves the delivered architecture baseline so active
-gaps stay in [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md) while Better Plan files
+gaps stay in [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md) while internal planning files
 carry only requirements, architecture, validation, and workflow state.
 
 Evidence levels:

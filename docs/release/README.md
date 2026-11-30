@@ -19,6 +19,6 @@ Formal launch closure still requires the release owner to attach production arti
 ## Rules
 
 1. Do not treat prototype evidence as production launch evidence.
-2. Do not mark Better Plan terminal release checkpoints completed from documentation alone.
+2. Do not mark internal planning terminal release checkpoints completed from documentation alone.
 3. Record blocked gates with the exact environment constraint or external dependency.
 4. Refresh generated docs indexes after adding or renaming release evidence files.
