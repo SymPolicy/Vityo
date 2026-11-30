@@ -32,7 +32,7 @@ jobs:
           python-version: ${{ env.VITYO_PYTHON_VERSION }}
 
       - name: Set up Rust 1.88 toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f  # v2.0.0, community-maintained
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30  # v2.0.0, community-maintained
         with:
           toolchain: "1.88.0"
 
