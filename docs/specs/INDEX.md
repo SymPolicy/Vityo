@@ -21,7 +21,6 @@
 | `DISTRIBUTION-CHANNEL-POLICY-SCHEMA.md` | [Distribution Channel Policy Schema](./DISTRIBUTION-CHANNEL-POLICY-SCHEMA.md) | 冻结 DistributionChannelPolicy 的最小合同，使模块宿主能判断某模块如何分发、能否 staged update、以及是否属于 iOS-safe。 |
 | `DOCUMENTATION-POLICY.md` | [Vityo Documentation Policy](./DOCUMENTATION-POLICY.md) | Define Vityo's documentation ownership, source-of-truth rules, cross-document updates, and minimum maintenance requirements. |
 | `GOLDEN-STANDARD-TEST-SUITE.md` | [Golden Standard Test Suite](./GOLDEN-STANDARD-TEST-SUITE.md) | Define the Vityo client test level that makes a desktop client version submittable. |
-| `HANDWRITTEN-WEB-IDE-ENGINEERING-HANDBOOK.md` | [Handwritten Web IDE Engineering Handbook](./HANDWRITTEN-WEB-IDE-ENGINEERING-HANDBOOK.md) | 记录 prototype/editor.html 这条手写 Web IDE 原型线的设计理念、设计决策、实现方法、重构原则与标准工作流，避免经验只存在于对话中。 |
 | `OPEN-SOURCE-UI-ASSET-POLICY.md` | [Open Source UI Asset Policy](./OPEN-SOURCE-UI-ASSET-POLICY.md) | 约束 Vityo 的默认字体、glyph 字体、主题标签和调色盘来源，降低商业专有资产与品牌命名带来的许可或争议风险。 |
 | `POST-COMMIT-CI-CHECKS.md` | [Verification And CI](./POST-COMMIT-CI-CHECKS.md) | Define the canonical local verification flow, test-suite-to-CI requirements, and evidence boundaries for GitHub Actions and later acceptance. |
 | `PROFILE-SYNC-ADAPTER-SCHEMA.md` | [Profile Sync Adapter Schema](./PROFILE-SYNC-ADAPTER-SCHEMA.md) | 冻结未来 provider-neutral ProfileSyncAdapter 的最小合同，使 theme、keybinding 和工作区偏好在可选同步组件存在时镜像到云端，而在缺席时保持本地可用；本文件不声明已有 runtime 实现。 |

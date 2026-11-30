@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FAIL_UNDER = 95
-SOURCE_SCOPE = "scripts,prototype"
-REPORT_INCLUDE = "scripts/*.py,prototype/dev_server.py"
+SOURCE_SCOPE = "scripts"
+REPORT_INCLUDE = "scripts/*.py"
 # Gate infrastructure scripts (not production code): these validate the
 # codebase but are not themselves validated by dedicated test modules.
 # Excluding them from coverage avoids penalizing the project for
@@ -37,7 +37,6 @@ COVERAGE_OMIT = [
 UNIT_TEST_DISCOVERY = (
     ("tests", "test_*.py"),
     ("tests/acceptance/vityo_app", "*_test.py"),
-    ("prototype", "test_*.py"),
 )
 STANDALONE_TEST_SCRIPTS = (
     "tests/acceptance/product_lines/cutover_acceptance_test.py",

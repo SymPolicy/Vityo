@@ -11,17 +11,6 @@
   },
   "tools": [
     {
-      "id": "release-readiness-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/release-readiness-gate.py",
-      "command": "python3 scripts/release-readiness-gate.py --skip-build",
-      "scope": [
-        "release",
-        "tooling"
-      ]
-    },
-    {
       "id": "vityo-ide-product-gate",
       "kind": "gate",
       "status": "current",
@@ -131,18 +120,6 @@
       ]
     },
     {
-      "id": "project-coverage-workflow",
-      "kind": "gate",
-      "status": "current",
-      "path": ".github/workflows/project-coverage-gate.yml",
-      "command": "gh workflow run project-coverage-gate.yml",
-      "scope": [
-        "coverage",
-        "ci",
-        "frontend"
-      ]
-    },
-    {
       "id": "python-coverage-gate",
       "kind": "gate",
       "status": "current",
@@ -152,17 +129,6 @@
         "coverage",
         "python",
         "tooling"
-      ]
-    },
-    {
-      "id": "repo-hygiene-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/repo-hygiene-gate.py",
-      "command": "python3 scripts/repo-hygiene-gate.py --mode tracked",
-      "scope": [
-        "repository",
-        "source-layout"
       ]
     },
     {
@@ -243,58 +209,25 @@
       ]
     },
     {
-      "id": "flutter-analyze",
+      "id": "cargo-clippy",
       "kind": "verification",
       "status": "current",
-      "path": "products/vityo_app/analysis_options.yaml",
-      "command": "cd products/vityo_app && flutter analyze",
+      "path": "products/vityo_app/Cargo.toml",
+      "command": "cargo clippy --manifest-path products/vityo_app/Cargo.toml --workspace --all-targets -- -D warnings",
       "scope": [
-        "frontend",
+        "rust",
         "static-analysis"
       ]
     },
     {
-      "id": "flutter-test",
+      "id": "cargo-test",
       "kind": "verification",
       "status": "current",
-      "path": "products/vityo_app/pubspec.yaml",
-      "command": "cd products/vityo_app && flutter test",
+      "path": "products/vityo_app/Cargo.toml",
+      "command": "cargo test --manifest-path products/vityo_app/Cargo.toml --workspace",
       "scope": [
-        "frontend",
+        "rust",
         "test"
-      ]
-    },
-    {
-      "id": "prototype-governance",
-      "kind": "gate",
-      "status": "current",
-      "path": "prototype/scripts/check-prototype-governance.mjs",
-      "command": "cd prototype && npm run governance",
-      "scope": [
-        "prototype",
-        "manifest"
-      ]
-    },
-    {
-      "id": "prototype-editor-selftest",
-      "kind": "gate",
-      "status": "current",
-      "path": "prototype/scripts/check-editor-load.mjs",
-      "command": "cd prototype && npm run selftest:editor",
-      "scope": [
-        "prototype",
-        "editor"
-      ]
-    },
-    {
-      "id": "flutter-web-preview",
-      "kind": "server",
-      "status": "current",
-      "path": "scripts/serve-flutter-web-preview.sh",
-      "command": "./scripts/serve-flutter-web-preview.sh",
-      "scope": [
-        "frontend",
-        "preview"
       ]
     },
     {
@@ -388,18 +321,6 @@
       ]
     },
     {
-      "id": "dependency-policy-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/dependency-policy-gate.py",
-      "command": "python3 scripts/dependency-policy-gate.py",
-      "scope": [
-        "dependency",
-        "security",
-        "policy"
-      ]
-    },
-    {
       "id": "github-actions-pin-gate",
       "kind": "gate",
       "status": "current",
@@ -409,18 +330,6 @@
         "ci",
         "security",
         "supply-chain"
-      ]
-    },
-    {
-      "id": "import-boundary-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/import-boundary-gate.py",
-      "command": "python3 scripts/import-boundary-gate.py",
-      "scope": [
-        "architecture",
-        "boundary",
-        "imports"
       ]
     },
     {
@@ -482,14 +391,6 @@
         "project-coverage-gate",
         "project-coverage-workflow",
         "flutter-web-preview"
-      ]
-    },
-    {
-      "id": "prototype-experience-maintenance",
-      "status": "current",
-      "backing_tools": [
-        "prototype-governance",
-        "prototype-editor-selftest"
       ]
     },
     {
@@ -565,13 +466,9 @@
         "docs-index",
         "docs-lifecycle",
         "docs-audit",
-        "repo-hygiene-gate",
         "project-coverage-gate",
-        "project-coverage-workflow",
         "python-coverage-gate",
-        "dependency-policy-gate",
         "github-actions-pin-gate",
-        "import-boundary-gate",
         "performance-gate",
         "vityo-architecture",
         "rust-coverage-gate",
@@ -588,19 +485,14 @@
       "owned_paths": [
         "products/vityo_app/lib/src/app/",
         "products/vityo_app/lib/src/view_ide/editor/",
-        "products/vityo_app/lib/src/view_render/shell/",
-        "prototype/"
+        "products/vityo_app/lib/src/view_render/shell/"
       ],
       "maintenance_tools": [
-        "flutter-analyze",
-        "flutter-test",
-        "prototype-governance",
-        "prototype-editor-selftest",
-        "flutter-web-preview"
+        "cargo-clippy",
+        "cargo-test"
       ],
       "skills": [
         "frontend-shell-maintenance",
-        "prototype-experience-maintenance",
         "language-service-maintenance"
       ]
     },
@@ -618,8 +510,8 @@
         "products/vityo_app/native/vityod/"
       ],
       "maintenance_tools": [
-        "flutter-analyze",
-        "flutter-test",
+        "cargo-clippy",
+        "cargo-test",
         "vityo-delivery",
         "rust-coverage-gate",
         "vityo-rust-notices"
@@ -650,7 +542,7 @@
         "apple-platform-profile",
         "verify-android-device",
         "verify-apple-device",
-        "flutter-test"
+        "cargo-test"
       ],
       "skills": [
         "platform-toolchain-maintenance",
@@ -669,9 +561,7 @@
       ],
       "maintenance_tools": [
         "ecosystem-cli-doc-gate",
-        "repo-hygiene-gate",
-        "flutter-test",
-        "import-boundary-gate"
+        "cargo-test"
       ],
       "skills": [
         "docs-delivery-maintenance",
@@ -684,19 +574,14 @@
       "runbook": "docs/teams/THEME-UX-RUNBOOK.md",
       "owned_paths": [
         "products/vityo_app/lib/src/view_render/theme/",
-        "products/vityo_app/lib/src/view_render/platform/",
-        "prototype/editor-styles/",
-        "prototype/styles.css"
+        "products/vityo_app/lib/src/view_render/platform/"
       ],
       "maintenance_tools": [
-        "flutter-analyze",
-        "flutter-test",
-        "prototype-governance",
-        "prototype-editor-selftest"
+        "cargo-clippy",
+        "cargo-test"
       ],
       "skills": [
-        "frontend-shell-maintenance",
-        "prototype-experience-maintenance"
+        "frontend-shell-maintenance"
       ]
     },
     {

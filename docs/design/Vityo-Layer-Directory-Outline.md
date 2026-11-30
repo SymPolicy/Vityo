@@ -499,7 +499,6 @@ products/vityo_app/lib/src/view_render/
 products/vityo_app/lib/src/platform/
 products/vityo_coding_agent/
 packages/vityo_agent_protocol/
-prototype/
 ```
 
 Intended implementation outline:

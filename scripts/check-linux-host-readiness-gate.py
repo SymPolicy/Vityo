@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Linux host readiness gate - detect/report WSL/Docker Linux readiness for
-Python, Dart/Flutter, npm, Chrome/Chromium, Docker image Dart/Flutter
+Python, Dart/Flutter, Chrome/Chromium, Docker image Dart/Flutter
 availability, and CRLF Flutter shell-script blockers.
 
 This gate does NOT attempt to repair external SDKs or install packages.  It
@@ -191,38 +191,6 @@ def check_flutter() -> dict[str, object]:
     return _check_warn("flutter", "; ".join(issues))
 
 
-def check_npm() -> dict[str, object]:
-    """Check that node and npm are on PATH and node matches the pinned
-    version."""
-    expected = _read_version_file("node")
-
-    if not shutil.which("node"):
-        return _check_blocked(
-            "npm", "node not found on PATH - required for prototype tooling"
-        )
-
-    raw = _run(["node", "--version"])
-    if raw is None:
-        return _check_blocked("npm", "node found but --version failed")
-
-    actual = raw.strip()
-    actual_normalized = _normalize_node_version(actual)
-    expected_normalized = _normalize_node_version(expected)
-    if expected_normalized and actual_normalized != expected_normalized:
-        return _check_warn(
-            "npm",
-            f"Node {actual} installed, repo expects {expected}",
-        )
-
-    if not shutil.which("npm"):
-        return _check_warn(
-            "npm",
-            f"Node {actual} on PATH but npm is missing",
-        )
-
-    return _check_found("npm", f"Node {actual} and npm on PATH")
-
-
 def check_chromium() -> dict[str, object]:
     """Check that chromium / chromium-browser / google-chrome is on PATH and
     version matches the pinned standard."""
@@ -373,7 +341,6 @@ def check_crlf_scripts() -> dict[str, object]:
 CHECK_REGISTRY: dict[str, tuple[str, str]] = {
     "python": ("Python availability & version", "check_python"),
     "flutter": ("Dart/Flutter availability & version", "check_flutter"),
-    "npm": ("Node/npm availability & version", "check_npm"),
     "chromium": ("Chrome/Chromium availability & version", "check_chromium"),
     "docker-flutter": (
         "Docker image & containerised Flutter availability",

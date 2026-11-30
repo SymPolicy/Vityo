@@ -2,7 +2,6 @@ param(
     [string]$Platforms,
     [switch]$WithAndroid,
     [switch]$SkipPlatformBootstrap,
-    [switch]$SkipNpm,
     [switch]$SkipFlutterPub
 )
 
@@ -88,14 +87,6 @@ function Resolve-FlutterBin {
         -ConfiguredPath $configured `
         -CommandNames @("flutter.bat", "flutter") `
         -MissingMessage "flutter is not installed. Set VITYO_FLUTTER_HOME, VITYO_FLUTTER_BIN, or add flutter to PATH."
-}
-
-function Resolve-NpmBin {
-    $configured = if ($env:VITYO_NPM_BIN) { $env:VITYO_NPM_BIN } else { $null }
-    return Resolve-Executable `
-        -ConfiguredPath $configured `
-        -CommandNames @("npm.cmd", "npm") `
-        -MissingMessage "npm is not installed. Install Node.js or set VITYO_NPM_BIN."
 }
 
 function Invoke-AtPath {
@@ -223,14 +214,6 @@ if (-not $SkipPlatformBootstrap) {
     Restore-FileSnapshot -Path $metadataPath -Content $metadataSnapshot
     if ((-not $hadDefaultWidgetTest) -and (Test-Path -LiteralPath $defaultWidgetTest)) {
         Remove-Item -Force -LiteralPath $defaultWidgetTest
-    }
-}
-
-if (-not $SkipNpm) {
-    Write-Log "installing prototype npm dependencies"
-    $NpmBin = Resolve-NpmBin
-    Invoke-AtPath -Path (Join-Path $Root "prototype") -ScriptBlock {
-        & $NpmBin ci
     }
 }
 

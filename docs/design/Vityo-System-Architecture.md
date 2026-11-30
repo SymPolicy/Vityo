@@ -96,7 +96,7 @@ Within the Flutter application, responsibilities follow the actual source roots:
 4. `lib/src/view_render/` owns Flutter screens and visual state bindings. It consumes only explicitly registered public contract/projection surfaces from their actual owners.
 5. `lib/src/frontend_shell/` aggregates the public Flutter shell entry points; it is not a replacement for `app/` composition.
 6. The old top-level `backend_toolchain/`, `editor/`, `language/`, and `integration/` import roots are retired. Do not restore compatibility exports under those paths.
-7. `prototype/` is a permanent source asset and remains alongside the Flutter product.
+7. The handwritten prototype is retired from this repository and archived externally as an independent project.
 
 
 ## 1.2 IDE Implementation Boundary
@@ -114,7 +114,7 @@ The `view_ide/`, `ide/`, and `view_render/` roots have distinct owners. A path-l
 
 ```bash
 python3 scripts/check_architecture_boundaries.py
-python3 scripts/import-boundary-gate.py
+python3 scripts/check_architecture_boundaries.py
 ```
 
 ## 1.3 Application Composition And Current Flow Hero Entry
@@ -339,7 +339,7 @@ Flow Hero remains an editor view over the shared Styio document. It does not own
 6. **Execution is a separate state.** Run effects are driven only by ordered runtime evidence for an execution and source revision. A graph overlay requires a source/semantic identity supplied by the owner. Replay and live stream must be distinguished; editing transitions are not runtime pulses.
 7. **Incremental rendering.** Preserve stable semantic identities, update only affected keyed nodes/edges, preserve manual positions, and animate those real projection deltas. Arrange the graph only at explicit/initial layout boundaries; do not relayout the whole graph on each keystroke. Preserve reduced-motion preferences and the Flow Hero visual baseline.
 
-The path-bound file and Agent proposal operation route is current; the full source dock/full editor convergence, semantic graph, source rewrites, runtime mapping, and view-only graph editing remain target features. The detailed semantic handoff remains owned by [Styio-Language-Service-Adapter-Contract.md](../external/for-styio/Styio-Language-Service-Adapter-Contract.md). Vyuh Node Flow is the current canvas candidate, subject to its reconnection cancellation/lock lifecycle and a visual/interaction parity proof. GraphView is limited to layout coordinates, not a second canvas renderer. Neither is adopted as a production dependency by this architecture/CI foundation. Preserve the independent `prototype/` asset.
+The path-bound file and Agent proposal operation route is current; the full source dock/full editor convergence, semantic graph, source rewrites, runtime mapping, and view-only graph editing remain target features. The detailed semantic handoff remains owned by [Styio-Language-Service-Adapter-Contract.md](../external/for-styio/Styio-Language-Service-Adapter-Contract.md). Vyuh Node Flow is the current canvas candidate, subject to its reconnection cancellation/lock lifecycle and a visual/interaction parity proof. GraphView is limited to layout coordinates, not a second canvas renderer. Neither is adopted as a production dependency by this architecture/CI foundation. The retired prototype remains external to this repository.
 
 ## 3. Platform Execution Matrix
 

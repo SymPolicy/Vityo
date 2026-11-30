@@ -41,7 +41,7 @@ The client follows a single-main-process architecture:
 
 The desktop client must not depend on the `vityo_coding_agent` crate. It discovers and launches the `vityo-coding-agent` executable as an independent child process. The normative wire schema remains `packages/vityo_agent_protocol/schema/acp-v1.schema.json`.
 
-The handwritten `prototype/` source asset is permanent. It is not the production client, but `prototype/index.html` and `prototype/editor.html` remain protected repository assets with their own dependency and test governance.
+The handwritten prototype was initially expected to remain an independent repository asset. That portion of this decision is superseded by the owner decision dated 2026-12-01: the prototype is retired from this repository and archived externally as an independent project.
 
 The retired Flutter frontend and Dart-only client packages are archived outside the repository. Their superseded in-repository implementation is removed rather than maintained as a parallel client.
 

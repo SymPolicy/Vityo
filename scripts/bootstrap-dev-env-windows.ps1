@@ -349,4 +349,3 @@ if ($WithAndroid) {
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\\scripts\\android-sdk-profile.ps1 build --profiles $AndroidProfiles --parallel --artifact apk --mode debug"
 }
 Write-Host "  cd products\\vityo_app; flutter analyze; flutter test"
-Write-Host "  cd prototype; `$env:VITYO_CHROME_PATH = '$chromePath'; npm run selftest:editor"

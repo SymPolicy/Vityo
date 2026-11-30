@@ -53,7 +53,7 @@ All non-coordination runbooks must follow [TEAM-RUNBOOK-TEMPLATE.md](./TEAM-RUNB
 |----------|---------------|
 | `MODULE-PLATFORM-RUNBOOK.md` | `products/vityo_app/lib/src/module_host/`, `products/vityo_app/lib/src/platform/`, module manifests, capability matrices, platform bootstrap script |
 | `ADAPTER-CONTRACTS-RUNBOOK.md` | `products/vityo_app/lib/src/backend_toolchain/`, legacy integration façade, `docs/contracts/`, `docs/external/for-styio/`, `docs/external/for-pafio/` |
-| `THEME-UX-RUNBOOK.md` | `products/vityo_app/lib/src/view_render/theme/`, `products/vityo_app/lib/src/view_render/platform/`, `products/vityo_app/lib/src/theme/`, `products/vityo_app/lib/src/platform/viewport_profile.dart`, shared prototype style files |
+| `THEME-UX-RUNBOOK.md` | `products/vityo_app/lib/src/view_render/theme/`, `products/vityo_app/lib/src/view_render/platform/`, `products/vityo_app/lib/src/theme/`, `products/vityo_app/lib/src/platform/viewport_profile.dart`, archived external prototype style references |
 
 Generated `docs/**/INDEX.md` files do not themselves require runbook updates.
 

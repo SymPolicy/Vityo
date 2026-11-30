@@ -2,7 +2,7 @@
 
 **Purpose:** 把外部 UX / accessibility / performance 基准转成 `Vityo` 的长期开发和维护准则。
 
-**Scope:** 覆盖 Flutter 主壳 `products/vityo_app/`、手写 Web IDE 原型 `prototype/editor.html` 线，以及两者之间需要保持一致的产品行为。
+**Scope:** 覆盖当前 Rust/GPUI 桌面客户端 `products/vityo_app/` 的用户体验、可访问性与性能维护行为。 archived handwritten prototype material may be consulted as external design history, but it is not an in-repository implementation target.
 
 **Last updated:** 2026-04-16
 

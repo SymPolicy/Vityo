@@ -324,8 +324,6 @@ Typical next steps:
   ./scripts/android-sdk-profile.sh build --profiles $ANDROID_PROFILES --parallel --artifact apk --mode debug
   cd "$ROOT/products/vityo_app" && "\$FLUTTER_HOME/bin/flutter" analyze
   cd "$ROOT/products/vityo_app" && "\$FLUTTER_HOME/bin/flutter" test
-  VITYO_EDITOR_PORT="$(python3 -c 'import json;print(json.load(open("prototype/dev-endpoint.json"))["port"])')"
-  cd "$ROOT/prototype" && npm run selftest:editor
 EOF
 }
 

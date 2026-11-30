@@ -1,5 +1,7 @@
 # Handwritten Web IDE Engineering Handbook
 
+> **Retired implementation record.** The handwritten Web IDE prototype was removed from this repository on 2026-12-01 and archived externally as an independent project. This document is retained only as design history; the `prototype/` paths and commands below are not current repository work instructions.
+
 **Purpose:** 记录 `prototype/editor.html` 这条手写 Web IDE 原型线的设计理念、设计决策、实现方法、重构原则与标准工作流，避免经验只存在于对话中。
 
 **Scope:** 本文只覆盖 `prototype/` 下的手写 Web IDE，不覆盖 Flutter 主壳。

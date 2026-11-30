@@ -81,7 +81,6 @@ TEAM_RULES: tuple[TeamRule, ...] = (
             "README.md",
             "docs/",
             "scripts/check_repo_hygiene.py",
-            "scripts/repo-hygiene-gate.py",
             "scripts/docs-index.py",
             "scripts/docs-lifecycle.py",
             "scripts/docs-audit.py",

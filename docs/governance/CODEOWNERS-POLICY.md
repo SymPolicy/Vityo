@@ -28,7 +28,6 @@ converted to enforceable owners in a committed `CODEOWNERS` file:
 | `products/vityo_app/lib/src/view_ide/commands/` | commands-owner | Command registry, permissions |
 | `products/vityo_app/lib/src/view_render/` | shell-owner | View render surface |
 | `products/vityo_app/lib/src/view_ide/backend_toolchain/` | adapter-owner | Adapter contracts |
-| `prototype/` | prototype-owner | Prototype editor |
 | `docs/` | docs-owner | Documentation |
 | `scripts/` | docs-owner | Tooling, gates |
 | `toolchain/` | docs-owner | Toolchain manifests |

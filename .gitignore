@@ -97,7 +97,6 @@ products/vityo_app/.playwright-cli/
 /artifacts/
 /docs/review/interactive-editor-input/*.png
 /docs/review/interactive-editor-input/*.jpg
-/prototype/*.png
 
 # Generated diagnostics and test-failure dumps must never enter an
 # outgoing range; they are mirrored by scripts/vityo_privacy.py exclusions.

@@ -8,7 +8,6 @@
 
 1. Contributors bringing up `Vityo` on a fresh Debian/Ubuntu VM or container.
 2. Contributors working on the Flutter shell in `products/vityo_app/`.
-3. Contributors working on the handwritten web prototype in `prototype/`.
 4. Contributors bringing up the native Windows desktop target without WSL or Docker.
 
 ## Fresh Machine Bootstrap
@@ -67,7 +66,6 @@ Device verification stays host-driven:
 1. Development host standard: Debian `13` (`trixie`).
 2. Compiler helper toolchain standard: LLVM / Clang `18.1.x` and CMake / CTest `3.31.6`.
 3. Validation Python standard: `3.13.5`.
-4. Node.js standard for prototype tooling: `v24.15.0` LTS.
 5. Flutter / Dart standard: `3.41.7` / `3.11.5`.
 6. Chromium standard for web verification: `147.0.7727.116`.
 7. Android combo add-on standard is profile-driven on Linux, macOS, and Windows: command-line tools `14742923`, shared `platform-tools`, and the standardized profile set `android-35`, `android-36`, each with its own pinned platform/build-tools/NDK tuple from [../toolchain/android-sdk-profiles.csv](../toolchain/android-sdk-profiles.csv).
@@ -80,7 +78,6 @@ Device verification stays host-driven:
 1. Flutter `3.41.7` with Dart `3.11.5` and the host desktop, Web, and optional Android targets enabled.
 2. Android SDK command-line tools, platform tools, build tools, and NDK.
 3. Chromium `147.0.7727.116` for local web verification.
-4. Node.js `v24.15.0` LTS and npm for the handwritten prototype.
 5. Python `3.13.5` for docs and repository hygiene scripts.
 6. On macOS, full iOS add-on support also requires Xcode. The script can validate and wire it, but Apple-controlled Xcode installation may still require App Store or Apple developer authentication.
 7. Rust/Cargo `1.88` or newer is required to build and test the Coding Agent and local daemon. The existing bootstrap scripts do not install Rust; install the toolchain separately before running those stages. CI pins `1.88.0`.
@@ -210,29 +207,6 @@ flutter test
 flutter build windows --debug
 ```
 
-Focused editor local preview:
-
-```bash
-./scripts/serve-flutter-web-preview.sh
-```
-
-This is the preferred one-command browser startup path for local editor review. It starts `prototype/dev_server.py` on port `8080`, redirects `/` to `/editor`, and serves the canonical focused editor from `prototype/editor.html`. The legacy script name is kept for compatibility, but this path no longer builds or serves the Flutter integration shell as the default visible page.
-
-Handwritten prototype:
-
-```bash
-cd prototype
-npm ci
-npm run selftest:editor
-```
-
-If you use the bundled `dev_server.py` directly, set the focused editor URL explicitly because the default server port is `4180`:
-
-```bash
-cd prototype
-VITYO_EDITOR_URL=http://127.0.0.1:4180/editor npm run selftest:editor
-```
-
 Repository privacy and architecture/documentation checks:
 
 ```bash
@@ -241,21 +215,19 @@ python3 scripts/vityo.py architecture
 python3 scripts/docs-index.py --write
 ```
 
-IDE architecture, import boundary, sandbox/security, and performance budget checks:
+IDE architecture and security checks:
 
 ```bash
 python3 scripts/check_architecture_boundaries.py
-python3 scripts/import-boundary-gate.py
 python3 scripts/check_security_baseline.py
-python3 scripts/check_performance_budgets.py
 git diff --check
 ```
 
 `check_architecture_boundaries.py` enforces `view_ide/` and `ide/` as Flutter-free
 domain/application layers and `view_render/` as the presentation layer.
-`import-boundary-gate.py` enforces the remaining product import rules.
+`check_architecture_boundaries.py` enforces the Rust crate boundary rules.
 `check_security_baseline.py` protects sandbox execution, log redaction, secret storage, module
-manifest security, and Agent permission presentation. `check_performance_budgets.py` verifies
+manifest security, and Agent permission presentation. `performance-gate.py` verifies
 benchmark coverage for the performance-sensitive IDE paths.
 
 Linux host readiness gate (run inside WSL or a Linux container before full builds):
@@ -340,7 +312,6 @@ root `.gitignore` excludes `.cache/` from commits.
 ## Subsystem-Specific Follow-Ups
 
 1. Flutter shell details: [../products/vityo_app/README.md](../products/vityo_app/README.md)
-2. Handwritten prototype details: [../prototype/README.md](../prototype/README.md)
 3. Product and system design: [design/Vityo-System-Architecture.md](./design/Vityo-System-Architecture.md)
 4. Team and review routing: [teams/COORDINATION-RUNBOOK.md](./teams/COORDINATION-RUNBOOK.md)
 5. Host-local Windows workspace bootstrap: [../scripts/bootstrap-workspace.ps1](../scripts/bootstrap-workspace.ps1)

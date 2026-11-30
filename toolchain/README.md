@@ -19,7 +19,7 @@
 - `apple-platform-profiles.csv`
   Stable Apple profile table. Keep this path stable for the same reason.
 - `maintenance-tools.json`
-  Current-only inventory for release, health, docs, platform, prototype, language, and environment maintenance tools and skills. `scripts/release-readiness-gate.py` validates it before release.
+  Current-only inventory for release, health, docs, platform, language, and environment maintenance tools and skills. `scripts/release-readiness-gate.py` validates it before release.
 - `backend/`
   Backend-owned notes about the toolchain lane that `Vityo` owns inside this repo.
 - `handoff/`

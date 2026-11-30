@@ -321,7 +321,6 @@ Typical next steps:
   ./scripts/apple-platform-profile.sh build --profiles macos-10.15,macos-12 --parallel --mode debug
   cd "$ROOT/products/vityo_app" && "\$FLUTTER_HOME/bin/flutter" analyze
   cd "$ROOT/products/vityo_app" && "\$FLUTTER_HOME/bin/flutter" test
-  cd "$ROOT/prototype" && VITYO_CHROME_PATH="$browser_bin" npm run selftest:editor
 EOF
 }
 

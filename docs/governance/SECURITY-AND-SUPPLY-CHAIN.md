@@ -209,33 +209,19 @@ mutate editor state, retain an actionable permission, or leak raw stderr/runtime
 Dependabot is configured in `.github/dependabot.yml` for:
 
 - GitHub Actions workflows at `/`
-- Flutter/Dart `pub` dependencies at `/products/vityo_app`
-- Cargo dependencies at `/products/vityo_coding_agent` and `/products/vityo_app/native/vityod`
-- npm prototype dependencies at `/prototype`
+- Cargo dependencies at `/products/vityo_coding_agent` and `/products/vityo_app`
 
 Dependabot PRs are review inputs, not automatic policy approval. Dependency additions still require `DEPENDENCY-USAGE.md` license/source/usage evidence before merge.
 
-### 3.1 Flutter/Dart Dependencies
-
-- All `pubspec.yaml` dependencies must be from `pub.dev` or verified Git sources.
-- `pubspec.lock` must be committed and reviewed on dependency changes.
-- `flutter pub outdated` should be run periodically; critical security updates applied promptly.
-
-### 3.2 Node.js Dependencies (Prototype)
-
-- All `package.json` dependencies must be from npm registry with verified integrity hashes.
-- `package-lock.json` must be committed.
-- `npm audit` must pass without critical/high findings in CI.
-
-### 3.3 Python Dependencies (Scripts)
+### 3.1 Python Dependencies (Scripts)
 
 - Python scripts should use only stdlib or widely-trusted packages.
 - If third-party packages are needed, they must be declared with pinned versions.
 
-### 3.4 Rust Dependencies
+### 3.2 Rust Dependencies
 
-- Commit and review each workspace's `Cargo.lock` with manifest changes; the Coding Agent and
-  `vityod` are separate Cargo workspaces.
+- Commit and review each workspace's `Cargo.lock` with manifest changes; the desktop application
+  and Coding Agent are separate Cargo workspaces.
 - Register every direct external Cargo dependency in `DEPENDENCY-USAGE.md`, including workspace
   member, target-specific, development, and build dependencies. First-party path dependencies are
   governed by repository ownership and licensing, not third-party registration.
@@ -246,23 +232,19 @@ Dependabot PRs are review inputs, not automatic policy approval. Dependency addi
 - Generate and package third-party notices from the locked graphs with the pinned `cargo-about`
   tool. Preserve each dependency's applicable license text and attribution.
 
-### 3.5 Dependency Registration Gate
+### 3.3 Dependency Policy
 
-`scripts/dependency-policy-gate.py` enforces direct dependency registration for every dependency
-declared in the maintained Flutter/Dart, prototype npm, and Cargo workspace manifests. Cargo
-metadata covers workspace members, target-specific, development, and build dependencies without
-expanding transitive packages. SDK dependencies are exempt without explicit registration. The
-gate exits non-zero when a direct dependency is unregistered.
+`cargo-deny` evaluates the maintained Rust workspace dependency graphs using `products/vityo_app/deny.toml` and the Coding Agent dependency policy. Dependency additions still require license, source, and usage-boundary evidence in `DEPENDENCY-USAGE.md` before merge.
 
-CI must wire this gate through `.github/workflows/audit.yml` or `.github/workflows/repo-hygiene.yml`.
+CI wires this policy through `.github/workflows/verify.yml`.
 
 ## 4. SBOM and Release Readiness
 
 ### 4.1 SBOM Entry Point
 
-`DEPENDENCY-USAGE.md` is the lightweight SBOM evidence surface for the current repository. It records runtime, dev, prototype, CI/toolchain, license, source boundary, and usage boundary evidence. The release readiness gate (`scripts/release-readiness-gate.py`) and supply-chain governance gate (`scripts/supply-chain-governance-gate.py`) validate that this evidence remains present.
+`DEPENDENCY-USAGE.md` is the lightweight SBOM evidence surface for the current repository. It records runtime, dev, CI/toolchain, license, source boundary, and usage boundary evidence. The verify workflow validates that this evidence remains aligned with the maintained Rust dependency surface.
 
-- Dependency inventory (Flutter/Dart, Cargo, Node, Python)
+- Dependency inventory (Cargo and Python)
 - License inventory (every dependency in the supported-target locked graphs must have a permissible license)
 - Generated artifact boundaries (what binary/image/asset is produced and from what source)
 
@@ -272,7 +254,7 @@ CI must wire this gate through `.github/workflows/audit.yml` or `.github/workflo
 - Review-required: LGPL-2.1, LGPL-3.0, MPL-2.0
 - Prohibited: GPL-2.0, GPL-3.0, AGPL-1.0, AGPL-3.0, SSPL, BUSL-1.1, and any other non-OSI or non-permissive license.
 
-Review-required and prohibited license checks are enforced by `scripts/check_license_policy.py`. License evidence for each dependency is recorded in `DEPENDENCY-USAGE.md`.
+Review-required and prohibited Rust license checks are enforced by `cargo-deny`. License evidence for each dependency is recorded in `DEPENDENCY-USAGE.md`.
 `Zlib` and `Unicode-3.0` are reviewed permissive SPDX identifiers present in supported-target
 locked Rust dependency graphs; their notice and attribution obligations remain in force ([SPDX
 Zlib](https://spdx.org/licenses/Zlib.html), [SPDX Unicode-3.0](https://spdx.org/licenses/Unicode-3.0.html)).
@@ -373,19 +355,17 @@ No change may move raw credential values into serialized settings, workspace fil
 
 ### 7.2 Executable Governance Gates
 
-CI must keep these checks wired through `.github/workflows/audit.yml` or `.github/workflows/repo-hygiene.yml`:
+CI keeps these checks wired through `.github/workflows/verify.yml`:
 
-- `scripts/supply-chain-governance-gate.py` — workflow permissions, Dependabot coverage, SBOM evidence, secret ignore baseline, high-signal secret scan.
-- `scripts/dependency-policy-gate.py` — direct Flutter/Dart, Cargo, and prototype npm dependency registration in `DEPENDENCY-USAGE.md`.
+- `cargo-deny` — Rust dependency license, advisory, source, and duplicate-version policy.
 - `scripts/vityo_rust_notices.py` — full locked Cargo graph license evaluation and third-party notice generation.
 - `scripts/github-actions-pin-gate.py` — action SHA-pinning audit/enforcement.
 - `scripts/check_security_baseline.py` — security-critical implementation baseline (required file existence, forbidden pattern scan).
-- `scripts/check_license_policy.py` — package allowlist and forbidden license marker checks.
 
 ### 7.3 Local Development Security
 
 - `.env` files and local secrets are in `.gitignore`.
-- Pre-commit hooks enforce credential scanning (`scripts/repo-hygiene-gate.py`).
+- High-signal secret scanning is enforced by `scripts/secret-scan.py`.
 - `git secrets` or similar should be configured locally.
 
 ### 7.4 Security Baseline Gate
@@ -437,11 +417,8 @@ Every file below participates in the security, permission, audit, or supply-chai
 | `products/vityo_app/lib/src/view_ide/environment/configuration/secret_store.dart` | Credential reference lookup and local secret store | Secret resolution, no raw credential exposure |
 | `products/vityo_app/lib/src/view_ide/module_host/module_manifest_security.dart` | Module manifest trust validation, quarantine, rollback | Schema validation, permission allowlist, signature/checksum verification, engine compatibility |
 | `scripts/check_security_baseline.py` | Security-critical file existence and forbidden-pattern scan | Required file list, forbidden pattern definitions |
-| `scripts/supply-chain-governance-gate.py` | CI/CD and supply-chain governance: workflow permissions, Dependabot, SBOM, secret scan | Workflow security, Dependabot coverage, SBOM markers, secret ignore, secret scan |
-| `scripts/dependency-policy-gate.py` | Direct dependency registration enforcement in `DEPENDENCY-USAGE.md` | Flutter/Dart, Cargo workspace, and prototype npm manifests |
 | `scripts/vityo_rust_notices.py` | Locked Rust license evaluation and third-party notice generation | Coding Agent and `vityod` Cargo graphs |
 | `scripts/github-actions-pin-gate.py` | GitHub Actions SHA-pinning audit and enforcement | Action version pinning, mode (audit/enforce) |
-| `scripts/check_license_policy.py` | Package license allowlist and forbidden-license marker check | License policy, prohibited marker detection |
 | `DEPENDENCY-USAGE.md` | Lightweight SBOM: dependency inventory, license, source boundary, usage boundary | SBOM evidence surface |
 | `docs/governance/SECURITY-AND-SUPPLY-CHAIN.md` | This policy document | Policy definitions, governed invariants, owned files, downstream consumers |
 | `docs/specs/audit/CODE-AUDIT-CHECKLIST.md` | Mandatory audit checklist for agents and reviewers | Seven design principles, lifecycle test coverage, data lifecycle safety, delivery-gate strictness |
@@ -469,9 +446,9 @@ The following plan nodes, components, and CI surfaces consume this security cont
 | Module manifests validated before activation | `module_manifest_security.dart` | Schema + signature + checksum + permission allowlist + engine compatibility |
 | Execution sandbox enforces containment and resource limits | `execution_sandbox.dart` | CWD containment, traversal/symlink detection, env allowlist, timeout, output limits |
 | Agent runtime effects default to least privilege | Coding Agent `policy/`, `tools/`, and `sessions/` | Risk/root/network/credential policy, current grants, bounded redacted receipts |
-| Dependencies registered in SBOM | `dependency-policy-gate.py` + `DEPENDENCY-USAGE.md` | Gate exits non-zero for unregistered deps |
+| Dependencies registered in SBOM | `cargo-deny` + `DEPENDENCY-USAGE.md` | Unregistered or disallowed Rust dependencies fail verification |
 | CI workflow actions SHA-pinned | `github-actions-pin-gate.py` | Enforce mode |
-| High-signal secrets not committed | `supply-chain-governance-gate.py` | Secret scan over `.github/`, `scripts/`, `docs/governance/`, policy files |
+| High-signal secrets not committed | `scripts/secret-scan.py` | Secret scan over the tracked repository surface |
 
 ### 8.4 Agent Runtime Boundary
 
@@ -514,6 +491,4 @@ If a dependency has a known vulnerability:
 - [Technology Component Inventory](../specs/TECHNOLOGY-COMPONENT-INVENTORY.md)
 - [Release Readiness Gate](../../scripts/release-readiness-gate.py)
 - [Security Baseline Gate](../../scripts/check_security_baseline.py)
-- [Supply Chain Governance Gate](../../scripts/supply-chain-governance-gate.py)
-- [Dependency Policy Gate](../../scripts/dependency-policy-gate.py)
 - [GitHub Actions Pin Gate](../../scripts/github-actions-pin-gate.py)

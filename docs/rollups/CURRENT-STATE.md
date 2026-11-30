@@ -55,9 +55,8 @@ governance, and ecosystem-owner boundaries.
     workspace tree, the light/dark choice persists through
     `flow_hero/theme_store.dart`, and RUN/TEST drive real `pafio --json
     run|test`; scripted content is gated to explicit demo mode and marked on
-    screen. The hand-written `prototype/` remains a separately maintained,
-    permanently preserved source asset with its own entrypoints, dependency
-    governance, and tests.
+    screen. The hand-written prototype is retired from the repository and archived
+    externally as an independent project.
 
 ## Read Order
 

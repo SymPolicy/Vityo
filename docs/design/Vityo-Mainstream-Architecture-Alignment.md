@@ -23,8 +23,8 @@ Vityo's Flutter application has separate owners for composition, application sta
 └────────────────────────────────────────────────────┘
 
 Separate product roots: `products/vityo_coding_agent/` owns Agent execution;
-`packages/vityo_agent_protocol/` owns the shared wire contract. `prototype/` is a
-permanent independent source asset, not a Flutter output or a migration target.
+`packages/vityo_agent_protocol/` owns the shared wire contract. The handwritten prototype is retired from the repository
+and archived externally.
 ```
 
 ### 1.1 Boundary Rules
@@ -35,7 +35,6 @@ permanent independent source asset, not a Flutter output or a migration target.
 | `view_ide/` | Presentation-independent IDE services and adapter implementations, including `view_ide/backend_toolchain/` | `view_render/` or Flutter presentation APIs |
 | `ide/agent_client/` | IDE fact/workspace contracts and the shared Agent protocol | Coding Agent implementation or provider/model SDKs |
 | `app/` | Shared IDE service owners and presentation composition | A competing workspace, document, or Agent authority |
-| `prototype/` | Its own source assets and declared prototype dependencies | Assumptions that it is a Flutter build output or removable migration residue |
 
 A path registration exposes only that reviewed owner surface. It does not turn the containing directory into a public API or establish runtime composition.
 
@@ -120,7 +119,6 @@ Enforcement:
 
 ```bash
 python3 scripts/check_architecture_boundaries.py
-python3 scripts/import-boundary-gate.py
 ```
 
 ### 3.2 Model Rules
@@ -132,7 +130,7 @@ python3 scripts/import-boundary-gate.py
    IDE-applied Agent change must have revision and workspace-transaction tests.
 5. Every sandbox, secret, log redaction, module manifest security, or agent permission change must pass `python3 scripts/check_security_baseline.py`.
 6. Every performance-sensitive editor, language, workspace, runtime, Agent context, watcher, or UI
-   virtualization change must keep `python3 scripts/check_performance_budgets.py` passing.
+   virtualization change must keep `python3 scripts/performance-gate.py` passing.
 
 ### 3.3 Naming Rules
 

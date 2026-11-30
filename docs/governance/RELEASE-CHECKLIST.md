@@ -77,7 +77,7 @@ python3 -m pytest tests/test_docs_tooling_coverage.py
 python3 scripts/check_architecture_boundaries.py
 python3 scripts/check_product_line_boundaries.py
 python3 scripts/check_security_baseline.py
-python3 scripts/check_performance_budgets.py
+python3 scripts/performance-gate.py
 python3 scripts/release-readiness-gate.py --skip-build
 git diff --check
 ```
@@ -112,7 +112,7 @@ Every PR should state:
 1. Which owner surfaces changed: architecture, agent, module, adapter, editor, workspace, governance, docs, or CI.
 2. Which compatibility or product-boundary surfaces changed, including schema versions, deprecations, protocol DTOs, and package dependencies.
 3. Which security-sensitive files changed, especially sandbox, secret store, log redactor, module manifest security, and agent permission model.
-4. Which performance-sensitive paths changed and whether `scripts/performance-gate.py` or `scripts/check_performance_budgets.py` was run.
+4. Which performance-sensitive paths changed and whether `scripts/performance-gate.py` was run.
 5. Which docs and indexes were refreshed.
 
 ## IDE Architecture Gate
@@ -176,7 +176,7 @@ Security review is required when a change alters permission elevation, subproces
 Performance-sensitive changes must first pass the static budget coverage check:
 
 ```bash
-python3 scripts/check_performance_budgets.py
+python3 scripts/performance-gate.py
 ```
 
 When Dart or Flutter is available locally, run the benchmark regression gate:

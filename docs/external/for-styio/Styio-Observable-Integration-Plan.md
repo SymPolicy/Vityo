@@ -107,7 +107,7 @@ The attachment `Styio-Observable-Language-Long-Term-Evolution-2026-09-04.zip` is
 
 This plan does not authorize:
 
-1. changes under `prototype/`, or removal, movement, or renaming of that directory,
+1. restoration or modification of the externally archived handwritten prototype,
 2. an alternative topology or runtime protocol owned by Vityo,
 3. compiler-private linkage or parsing human stderr,
 4. semantic joins based on names, timestamps, content hashes, absolute paths, or UI heuristics,
@@ -123,4 +123,4 @@ A stage can be converted into an authorized implementation plan only when all of
 3. the Vityo owner records the exact supported version and capability names,
 4. focused decoder, degradation, staleness, and projection tests are specified,
 5. the benchmark repository has a corresponding performance measurement route,
-6. the implementation scope preserves existing product behavior and the `prototype/` boundary.
+6. the implementation scope preserves existing product behavior and does not reintroduce retired in-repository client assets.

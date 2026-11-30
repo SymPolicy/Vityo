@@ -85,7 +85,6 @@ run_container() {
     -e VITYO_ANDROID_DEFAULT_PROFILE="$ANDROID_DEFAULT_PROFILE" \
     -v "$ROOT:/workspace/vityo-nightly" \
     -w /workspace/vityo-nightly \
-    
     "$IMAGE_NAME" \
     bash -lc "mkdir -p \"\$HOME\" && ${startup} && exec bash"
 }

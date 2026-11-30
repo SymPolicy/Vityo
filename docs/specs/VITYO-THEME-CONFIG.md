@@ -127,7 +127,7 @@
 
 ## 4. 存放逻辑
 
-当前手写 Web prototype 采用“用户设置”思路：
+已归档的手写 Web prototype 曾采用“用户设置”思路（仅作外部历史参考）：
 
 1. 导入或编辑后的配置会被归一化成一份 canonical JSON 配置
 2. 配置保存在浏览器本地存储中
@@ -149,4 +149,4 @@
 
 可直接参考：
 
-1. [theme-config.example.jsonc](../../prototype/theme-config.example.jsonc)
+1. 外部归档项目中的 `theme-config.example.jsonc`（不再位于本仓库）

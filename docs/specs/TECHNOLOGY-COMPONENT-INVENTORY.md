@@ -25,7 +25,6 @@ Missing or stale lists are audit failures. They block license, commercial-risk, 
 - Rust/Cargo workspaces for the current independent Coding Agent runtime and the separately owned `vityod` daemon.
 - Android, iOS, macOS, Linux, Windows, and web platform runners.
 - CMake native runner integration for desktop platforms.
-- JavaScript, HTML, and CSS prototype with Playwright screenshot tooling.
 - Python and Bash repository, docs, and device/profile scripts.
 - A source-owned architecture model and generator for checked Markdown and HTML diagram views.
 - GitHub Actions workflow automation.
@@ -64,11 +63,9 @@ Missing or stale lists are audit failures. They block license, commercial-risk, 
 #### Governance And Security Scripts
 
 - `check_security_baseline.py`: Required file existence and forbidden-pattern scan.
-- `supply-chain-governance-gate.py`: CI/CD workflow permissions, Dependabot coverage, SBOM evidence, secret ignore baseline, high-signal secret scan.
-- `dependency-policy-gate.py`: Dependency registration enforcement in `DEPENDENCY-USAGE.md`.
+- `cargo-deny`: Rust dependency license, advisory, source, and duplicate-version policy.
 - `vityo_rust_notices.py`: Supported native-target locked Cargo graph license evaluation and third-party notice generation.
 - `github-actions-pin-gate.py`: GitHub Actions SHA-pinning audit and enforcement.
-- `check_license_policy.py`: Package license allowlist and forbidden license marker checks.
 - `release-readiness-gate.py`: End-to-end release readiness validation.
 - `repo-hygiene-gate.py`: Local development hygiene gate (credential scanning, secrets check).
 
@@ -104,7 +101,6 @@ Missing or stale lists are audit failures. They block license, commercial-risk, 
 - `products/vityo_coding_agent/Cargo.toml` and `Cargo.lock`.
 - `products/vityo_app/native/vityod/Cargo.toml` and `Cargo.lock`.
 - `toolchain/licenses/about.toml` and `toolchain/licenses/third-party-notices.txt.hbs`.
-- `prototype/package.json`.
 - `products/vityo_app/linux/CMakeLists.txt`.
 - `products/vityo_app/linux/flutter/CMakeLists.txt`.
 - `products/vityo_app/windows/CMakeLists.txt`.
@@ -117,8 +113,8 @@ Missing or stale lists are audit failures. They block license, commercial-risk, 
 Update this document in the same change whenever any of these occur:
 
 1. A language, SDK, runtime, build system, CI system, package manager, platform runner, or generated-code tool is added or removed.
-2. A first-party editor, adapter, module-host, runtime, prototype, gate, or workflow boundary is added, renamed, or retired.
-3. An open-source or external component is introduced, removed, vendored, promoted from prototype-only to product use, or given a new usage boundary.
+2. A first-party editor, adapter, module-host, runtime, gate, or workflow boundary is added, renamed, or retired.
+3. An open-source or external component is introduced, removed, vendored, or given a new usage boundary.
 4. A dependency manifest is added, removed, renamed, or moved.
 5. License, Apache-2.0, commercial-authorization, subscription, membership, trial-only, proprietary-use, or UI asset-source evidence changes.
 

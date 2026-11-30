@@ -31,7 +31,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "cargo"
-    directory: "/products/vityo_app/native/vityod"
+    directory: "/products/vityo_app"
     schedule:
       interval: "weekly"
       day: "monday"

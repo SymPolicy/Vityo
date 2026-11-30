@@ -6,7 +6,6 @@ FLUTTER_HOME="${VITYO_FLUTTER_HOME:-$HOME/develop/flutter}"
 FLUTTER_BIN="${VITYO_FLUTTER_BIN:-$FLUTTER_HOME/bin/flutter}"
 PLATFORMS="${VITYO_FLUTTER_PLATFORMS:-}"
 SKIP_PLATFORM_BOOTSTRAP=0
-SKIP_NPM=0
 SKIP_FLUTTER_PUB=0
 
 usage() {
@@ -21,7 +20,6 @@ Options:
   --with-android            Add Android runner support
   --with-ios                Add iOS runner support (macOS only)
   --skip-platform-bootstrap Skip flutter create --platforms
-  --skip-npm                Skip prototype npm ci
   --skip-flutter-pub        Skip flutter pub get
   -h, --help                Show this help
 EOF
@@ -110,10 +108,6 @@ main() {
         SKIP_PLATFORM_BOOTSTRAP=1
         shift
         ;;
-      --skip-npm)
-        SKIP_NPM=1
-        shift
-        ;;
       --skip-flutter-pub)
         SKIP_FLUTTER_PUB=1
         shift
@@ -168,11 +162,6 @@ main() {
     if [[ $had_default_widget_test -eq 0 && -e "$default_widget_test" ]]; then
       rm -f "$default_widget_test"
     fi
-  fi
-
-  if [[ $SKIP_NPM -eq 0 ]]; then
-    log "installing prototype npm dependencies"
-    (cd "$ROOT/prototype" && npm ci)
   fi
 
   if [[ $SKIP_FLUTTER_PUB -eq 0 ]]; then
