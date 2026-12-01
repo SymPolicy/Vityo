@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - uses: dtolnay/rust-toolchain@a1fc1b37e1f7b0876764211b6b4196fd1f89a008 # stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
       - run: cargo fmt --all -- --check
@@ -26,20 +26,20 @@ jobs:
         working-directory: products/vityo_coding_agent
       - run: cargo test --workspace
         working-directory: products/vityo_coding_agent
-      - uses: EmbarkStudios/cargo-deny-action@3f24a8d2760514ac9f6e1c82d05c8b6e0c25421c # v2
-        with:
-          command: check
-          manifest-path: products/vityo_app/Cargo.toml
-      - uses: EmbarkStudios/cargo-deny-action@3f24a8d2760514ac9f6e1c82d05c8b6e0c25421c # v2
-        with:
-          command: check
-          manifest-path: products/vityo_coding_agent/Cargo.toml
 
   repository-gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.0.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+          manifest-path: products/vityo_app/Cargo.toml
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+          manifest-path: products/vityo_coding_agent/Cargo.toml
       - run: python3 scripts/check_architecture_boundaries.py
       - run: python3 scripts/check_product_line_boundaries.py
       - run: python3 scripts/check_security_baseline.py
