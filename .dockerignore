@@ -1,10 +1,6 @@
 .git
 .devcontainer
 products/vityo_app/build
-products/vityo_app/.dart_tool
-products/vityo_app/.flutter-plugins-dependencies
-prototype/node_modules
-prototype/.artifacts
 
 # The dev container build only needs the Android SDK profile manifest
 # from the repository context. Broad-context builders must never receive
@@ -15,4 +11,3 @@ prototype/.artifacts
 /docker/*
 !/docker/dev-env.Dockerfile
 /toolchain/*
-!/toolchain/android-sdk-profiles.csv

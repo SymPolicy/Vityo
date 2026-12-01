@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-11-29
 
-`Vityo` is an Apache-2.0 Rust/GPUI desktop application with an independent Rust Coding Agent workspace and a permanent JavaScript prototype source asset. The retired Flutter/Dart production client is archived outside the repository; Flutter and pub.dev packages are not active desktop-client dependencies.
+`Vityo` is an Apache-2.0 Rust/GPUI desktop application with an independent Rust Coding Agent workspace. The retired Flutter/Dart production client and handwritten JavaScript prototype are archived outside the repository; Flutter, pub.dev, and prototype npm packages are not active desktop-client dependencies.
 
 ## Desktop Client Runtime Dependencies
 
@@ -14,7 +14,7 @@ Direct external dependencies declared by `products/vityo_app/Cargo.toml`:
 |---|---|---|---|---|---|
 | `gpui-pre` | =0.3.14 | Apache-2.0 | crates.io, imported as `gpui` | Native GPUI entity, rendering, input, window, menu, and application framework | Runtime |
 | `gpui-pre-platform` | =0.3.14 with `runtime_shaders`, `font-kit` | Apache-2.0 | crates.io, imported as `gpui_platform` | GPUI platform runtime and shader-backed native desktop integration | Runtime |
-| `rusqlite` | ^0.37 with `bundled` | MIT | crates.io | Durable local workspace state storage in `vityo-kernel` | Runtime |
+| `rusqlite` | =0.41.0 with `bundled` | MIT | crates.io | Durable local workspace state storage in `vityo-kernel` | Runtime |
 | `portable-pty` | ^0.9 | MIT | crates.io | Linux/macOS PTY and Windows ConPTY process transport in `vityo-runtime` | Runtime |
 | `keyring` | =4.2.0, v1 API | MIT OR Apache-2.0 | crates.io | Operating-system credential storage for provider token secret references | Runtime |
 | `notify` | ^8.2 | CC0-1.0 | crates.io | Workspace filesystem change notifications | Runtime |
@@ -43,7 +43,7 @@ Direct external dependencies declared by `products/vityo_coding_agent/Cargo.toml
 | `futures` | ^0.3 | MIT OR Apache-2.0 | Async stream composition | Runtime |
 | `keyring` | pinned in manifest | MIT OR Apache-2.0 | Native credential lookup by configured secret reference | Runtime |
 | `reqwest` | pinned in manifest | MIT OR Apache-2.0 | TLS HTTP transport for configured OpenAI-compatible providers | Runtime |
-| `rmcp` | pinned in manifest | Apache-2.0 | MCP client types and child-process transport library support | Runtime |
+| `rmcp` | =3.9.0 | Apache-2.0 | MCP client types and child-process transport library support | Runtime |
 | `secrecy` | pinned in manifest | Apache-2.0 OR MIT | Secret-marked credential values | Runtime |
 | `serde` | ^1.0 | MIT OR Apache-2.0 | Typed protocol, provider, session, policy, and tool serialization | Runtime |
 | `serde_json` | ^1.0 | MIT OR Apache-2.0 | JSON protocol and persisted-state serialization | Runtime |
@@ -65,7 +65,6 @@ Exact constraints and resolved versions are authoritative in `products/vityo_cod
 
 | Dependency | Version | SPDX license | Source boundary | Usage boundary | Classification |
 |---|---|---|---|---|---|
-| `playwright-core` | `prototype/package.json` | Apache-2.0 | npm | Prototype screenshot and browser automation tooling | Dev (prototype only) |
 
 ## Build / CI / Platform Toolchain Dependencies
 
@@ -76,7 +75,6 @@ Exact constraints and resolved versions are authoritative in `products/vityo_cod
 | CMake / platform build tools | System version | Required transitively by selected native dependencies on supported platforms | Build |
 | Python standard library | 3.x | Repository gate scripts | CI / Scripts |
 | Bash | System | Packaging and repository scripts | CI / Scripts |
-| Node.js | Prototype-pinned version | Prototype tooling only | CI (prototype) |
 | `cargo-about` | 0.9.2 | Project-local Cargo installation when notice generation is requested | License / Notices |
 
 ## UI Assets
@@ -103,7 +101,7 @@ The desktop client degrades gracefully when Virtual-Agent is absent; no operator
 
 1. **No commercial/paid/proprietary dependencies.** No dependency may require commercial authorization, paid licensing, subscription access, membership access, trial-only terms, proprietary-use approval, or private registry access.
 2. **Pre-registration required.** Any future direct dependency must be listed here with SPDX license evidence, source boundary, and usage boundary before audit.
-3. **Prototype isolation.** Prototype-only dependencies must stay prototype-scoped and must not become product runtime requirements without updating this file.
+3. **Retired assets stay external.** Dependencies belonging to the archived Flutter client or handwritten prototype must not be reintroduced as product runtime, development, or CI requirements.
 4. **Process isolation.** `vityo-coding-agent` remains an independent executable. Adding it as a Cargo dependency of `products/vityo_app` violates the product boundary regardless of license.
 5. **License evidence required.** Each dependency must carry a recognized SPDX license identifier or explicit license evidence.
-6. **Gate enforcement.** Dependency, architecture, product-line, security, privacy, and supply-chain gates evaluate the maintained Rust manifests and protected prototype assets rather than retired Flutter/Dart manifests.
+6. **Gate enforcement.** Dependency, architecture, product-line, security, privacy, and supply-chain gates evaluate the maintained Rust manifests rather than retired Flutter/Dart or prototype manifests.

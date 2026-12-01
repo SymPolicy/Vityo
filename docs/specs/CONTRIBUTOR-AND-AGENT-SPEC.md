@@ -12,7 +12,7 @@ Vityo is the only product in this repository. `products/vityo_app/` owns the IDE
 
 For Flow Hero, Styio source and its revision remain authoritative. The graph is an editable projection whose semantic edits become source transactions; layout positions are presentation state. The chosen Agent target is ReAct with an optional revisable task plan inside the same loop. The current production wiring and deferred product behavior are recorded in [ADR-0020](../adr/ADR-0020-source-authoritative-flow-hero.md), [ADR-0021](../adr/ADR-0021-react-agent-runtime-loop.md), and [the implementation gaps](../design/Vityo-Implementation-Gaps.md). These decisions do not establish that the feature or a model-driven coding Agent is implemented.
 
-`prototype/` is a permanent independent source asset. Its source, entrypoints, dependency governance, and tests must be preserved through product consolidation or cleanup. Its current implementation and release status remain separate product facts.
+The handwritten prototype is retired from this repository and archived externally as an independent project. Do not restore it as an in-repository asset during product consolidation or cleanup.
 
 Compatibility obligations attach to genuinely published interfaces, data, and documented external dependencies. A commit, schema number, local build, or installation does not by itself create a release obligation. Correct unpublished code, tests, schemas, or documents directly with their producers and consumers; do not keep adapters or migration steps solely to preserve an unpublished mistake. Preserve user data independently from code correction.
 

@@ -944,7 +944,10 @@ mod tests {
 
         let (endpoint, _received, server) = fixture(
             503,
-            format!("{{\"error\":\"{} secret prompt\"}}", SYNTHETIC_TOKEN.as_str()),
+            format!(
+                "{{\"error\":\"{} secret prompt\"}}",
+                SYNTHETIC_TOKEN.as_str()
+            ),
             None,
         );
         let provider = OpenAiCompatibleProvider::new_for_loopback_fixture(

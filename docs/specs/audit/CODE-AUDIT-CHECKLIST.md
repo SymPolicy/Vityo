@@ -255,10 +255,10 @@ The following governance gates are the authoritative validation tools for securi
 | Gate | Validates | Exit on failure |
 |------|-----------|-----------------|
 | `scripts/check_security_baseline.py` | Security-critical file existence, forbidden patterns (silent catch, shell mode, string-built argv, literal auth headers, API key literals) | 1 |
-| `scripts/supply-chain-governance-gate.py` | Workflow permissions (`contents: read` baseline), Dependabot ecosystem coverage, SBOM markers in DEPENDENCY-USAGE.md, secret ignore baseline (.gitignore patterns), high-signal secret scan | 1 |
-| `scripts/dependency-policy-gate.py` | All pubspec.yaml and package.json dependencies registered in DEPENDENCY-USAGE.md | 1 |
+| `cargo-deny` + `products/vityo_app/deny.toml` | Rust license, advisory, source, wildcard, and duplicate-version policy | 1 |
+| `DEPENDENCY-USAGE.md` | Direct dependency license/source/usage evidence is registered for maintained Rust workspaces | 1 |
 | `scripts/github-actions-pin-gate.py` | All GitHub Actions action references pinned to commit SHA (audit mode) or blocked (enforce mode) | 1 |
-| `scripts/check_license_policy.py` | Package license allowlist, forbidden license markers | 1 |
+| `scripts/github-actions-pin-gate.py` | GitHub Actions SHA pinning enforcement | 1 |
 | `scripts/release-readiness-gate.py` | End-to-end release readiness: gates pass, docs current, artifacts build | 1 |
 
 ### Gate Ownership

@@ -47,6 +47,6 @@ open products/vityo_app/target/release/Vityo.app
 
 The bundle contains `Contents/MacOS/vityo` and `Contents/Helpers/vityo-coding-agent`. The builder creates `Contents/Resources/Vityo.icns` from `assets/icons/vityo_512.png` when `sips` and `iconutil` are available, then ad-hoc signs the bundle on macOS.
 
-## Prototype Boundary
+## Retired Client Assets
 
-`prototype/` at the repository root is a permanent independent asset. It is not part of this Rust production client and must not be removed or repurposed by desktop migration work.
+The retired Flutter client and handwritten JavaScript prototype are archived outside the repository. They are not part of this Rust production client and must not be restored as in-repository implementation assets.
