@@ -1,325 +1,53 @@
-# Vityo Build And Dev Environment
+# Build And Development Environment
 
-**Purpose:** Provide the repository-level entry point for bootstrapping a fresh machine, installing shared GUI toolchains, and routing contributors to the correct implementation surface.
+**Purpose:** Define the current host requirements and local verification path for the Rust/GPUI Vityo desktop client.
 
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-01
 
-## Who This Is For
+## Supported Development Targets
 
-1. Contributors bringing up `Vityo` on a fresh Debian/Ubuntu VM or container.
-2. Contributors working on the Flutter shell in `products/vityo_app/`.
-4. Contributors bringing up the native Windows desktop target without WSL or Docker.
+Vityo is a native desktop application for macOS, Linux, and Windows. The retired Flutter/Dart client, mobile runners, web prototype, Android/iOS tooling, and the separate `vityod` daemon are no longer repository implementation targets.
 
-## Fresh Machine Bootstrap
+## Required Tools
 
-`Vityo` now ships both containerized and host-native environment entrypoints.
+1. Rust `1.100` or newer with `rustfmt` and `clippy`.
+2. Python 3 for repository gates.
+3. Git.
+4. On macOS, Apple command-line tools are required only for bundle/icon/signing operations.
+5. Optional external executables used by the product at runtime: `pafio`, `styio`, and `styio_lspd`.
 
-Flutter source lives under `products/vityo_app/`, and the Dart package is
-`vityo_app`.
-
-### Container / VM
-
-Build and launch the standardized Linux developer container:
+## Focused Verification
 
 ```bash
-./scripts/bootstrap-dev-container.sh
-```
-
-Build the Linux + Android combo image:
-
-```bash
-./scripts/bootstrap-dev-container.sh --with-android
-```
-
-The underlying Dockerfile supports two verified local tags:
-
-```bash
-docker build --build-arg INCLUDE_ANDROID=0 -f docker/dev-env.Dockerfile -t vityo-nightly/dev-env:linux-base .
-docker build --build-arg INCLUDE_ANDROID=1 -f docker/dev-env.Dockerfile -t vityo-nightly/dev-env:linux-android .
-```
-
-`linux-base` is configured for Flutter Linux desktop and web development with Android disabled. `linux-android` adds OpenJDK 21, Android SDK platforms 35 and 36, build-tools 35 and 36, platform-tools, and NDK 28.2.13676358.
-
-For editor-integrated devcontainers, open [../.devcontainer/devcontainer.json](../.devcontainer/devcontainer.json).
-
-### Host Install Matrix
-
-| Host | Base profile | Optional combos | Entry script |
-|------|--------------|-----------------|--------------|
-| Linux | `linux` desktop + `web` | `linux+android` | `./scripts/bootstrap-dev-env.sh [--with-android]` |
-| macOS | `macos` desktop + `web` | `macos+ios`, `macos+android`, `macos+ios+android` | `./scripts/bootstrap-dev-env-macos.sh [--with-ios] [--with-android]` |
-| Windows | `windows` desktop + `web` | `windows+android` | `powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-dev-env-windows.ps1 [-WithAndroid]` |
-
-All host scripts install the standardized toolchain, then call the shared workspace bootstrap entrypoint to restore `npm` / `flutter pub` dependencies and generate the selected Flutter runners. On Windows, `bootstrap-workspace.ps1` resolves `flutter.bat` / `npm.cmd` from `VITYO_FLUTTER_BIN`, `VITYO_FLUTTER_HOME`, `VITYO_NPM_BIN`, or `PATH`. It also preserves tracked Flutter metadata around runner generation and creates plugin junctions for the Windows runner when the host cannot create Flutter's default plugin symlinks.
-
-Device verification stays host-driven:
-
-1. Linux / Android verification uses the shell profile tools plus `verify-android-device.sh`.
-2. Windows / Android verification uses the PowerShell profile tools plus `verify-android-device.ps1`.
-3. macOS / iOS / macOS verification uses `apple-platform-profile.sh` plus `verify-apple-device.sh`.
-4. The Linux container image is for shared desktop/Web/Android development and smoke builds; real mobile device verification still requires the corresponding host OS.
-
-## Standardized Baseline
-
-`Vityo` now follows the same shared project-level version discipline used by `styio-nightly` and `pafio-nightly` where the tool overlaps:
-
-1. Development host standard: Debian `13` (`trixie`).
-2. Compiler helper toolchain standard: LLVM / Clang `18.1.x` and CMake / CTest `3.31.6`.
-3. Validation Python standard: `3.13.5`.
-5. Flutter / Dart standard: `3.41.7` / `3.11.5`.
-6. Chromium standard for web verification: `147.0.7727.116`.
-7. Android combo add-on standard is profile-driven on Linux, macOS, and Windows: command-line tools `14742923`, shared `platform-tools`, and the standardized profile set `android-35`, `android-36`, each with its own pinned platform/build-tools/NDK tuple from [../toolchain/android-sdk-profiles.csv](../toolchain/android-sdk-profiles.csv).
-8. Apple build profiles on macOS are standardized in [../toolchain/apple-platform-profiles.csv](../toolchain/apple-platform-profiles.csv). These profiles pin iOS/macOS deployment targets and optionally select a specific `DEVELOPER_DIR` / Xcode installation.
-9. Rust/Cargo `1.88.0` is the pinned CI toolchain for the independent Coding Agent and `vityod` daemon. The Coding Agent manifest declares Rust `1.88` as its minimum; local builds need Rust/Cargo `1.88` or newer.
-10. CI mirror: GitHub Actions on `ubuntu-latest`, `windows-latest`, and `macos-latest` run the shared Python delivery stages with pinned Python, Node.js, Flutter, Chromium, and Rust versions, then collect host-specific package, install, startup, and native integration evidence.
-
-## Required Toolchains
-
-1. Flutter `3.41.7` with Dart `3.11.5` and the host desktop, Web, and optional Android targets enabled.
-2. Android SDK command-line tools, platform tools, build tools, and NDK.
-3. Chromium `147.0.7727.116` for local web verification.
-5. Python `3.13.5` for docs and repository hygiene scripts.
-6. On macOS, full iOS add-on support also requires Xcode. The script can validate and wire it, but Apple-controlled Xcode installation may still require App Store or Apple developer authentication.
-7. Rust/Cargo `1.88` or newer is required to build and test the Coding Agent and local daemon. The existing bootstrap scripts do not install Rust; install the toolchain separately before running those stages. CI pins `1.88.0`.
-8. `python3 scripts/vityo.py test` prepares the selected Rust toolchain's `llvm-tools-preview` component and verifies `cargo-llvm-cov` `0.9.0`, installing the locked version when it is missing or different. Direct calls to `scripts/rust-coverage-gate.py` require those tools to be present already. If the selected toolchain or pinned tool cannot be installed or verified, the test stage fails; it does not skip Rust coverage.
-
-Python test collection also requires `coverage.py`. Prepare a repository-local virtual
-environment once; use its activated `python3` for the delivery command. Do not install
-the coverage dependency into the host's global Python environment.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install coverage
-python3 scripts/vityo.py deliver
-```
-
-On Windows, activate the same environment with `.venv\Scripts\Activate.ps1` and use
-`python` where the host does not provide `python3`. The ignored `.venv/` contains only
-developer dependencies; it is not packaged with the client.
-
-## Typical Build And Test Commands
-
-Shared workspace bootstrap after the toolchain is present:
-
-```bash
-./scripts/bootstrap-workspace.sh --platforms web,linux
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-workspace.ps1 -Platforms web,windows
-```
-
-Example combinations:
-
-```bash
-./scripts/bootstrap-workspace.sh --platforms web,linux,android
-./scripts/bootstrap-workspace.sh --platforms web,macos,ios
-./scripts/bootstrap-workspace.sh --platforms web,macos,android
-```
-
-Windows native desktop validation:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-dev-env-windows.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-workspace.ps1 -Platforms web,windows
-Set-Location frontend\vityo_app
-flutter pub get
-flutter analyze
-flutter test
-flutter build windows --debug
-```
-
-Run the Windows validation commands from a regular PowerShell session. The bootstrap script restores the tracked `.metadata` and `pubspec.lock` files after Flutter writes generated state, and the plugin junction fallback avoids requiring Developer Mode or elevated symlink privileges for `flutter build windows --debug`.
-
-Linux Android SDK profile management:
-
-```bash
-./scripts/android-sdk-profile.sh list
-eval "$(./scripts/android-sdk-profile.sh env android-35)"
-./scripts/android-sdk-profile.sh run android-36 -- bash -lc 'cd products/vityo_app && flutter build apk --debug'
-./scripts/android-sdk-profile.sh build --profiles android-35,android-36 --parallel --artifact apk --mode debug
-```
-
-Linux host bootstrap can install multiple Android SDK profiles into the same SDK root:
-
-```bash
-./scripts/bootstrap-dev-env.sh --with-android --android-profiles android-35,android-36 --android-default-profile android-36
-```
-
-The Linux container path supports the same profile set:
-
-```bash
-./scripts/bootstrap-dev-container.sh --with-android --android-profiles android-35,android-36 --android-default-profile android-36
-```
-
-macOS profile management:
-
-```bash
-./scripts/bootstrap-dev-env-macos.sh --with-ios --with-android --android-profiles android-35,android-36 --android-default-profile android-36
-./scripts/android-sdk-profile.sh list
-./scripts/apple-platform-profile.sh list
-eval "$(./scripts/android-sdk-profile.sh env android-35)"
-eval "$(./scripts/apple-platform-profile.sh env ios-15)"
-./scripts/apple-platform-profile.sh build --profiles ios-13,ios-15 --parallel --mode debug --simulator --no-codesign
-./scripts/apple-platform-profile.sh build --profiles macos-10.15,macos-12 --parallel --mode debug
-```
-
-Windows Android SDK profile management:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-dev-env-windows.ps1 -WithAndroid -AndroidProfiles android-35,android-36 -AndroidDefaultProfile android-36
-powershell -ExecutionPolicy Bypass -File .\scripts\android-sdk-profile.ps1 list
-powershell -ExecutionPolicy Bypass -File .\scripts\android-sdk-profile.ps1 env android-35
-powershell -ExecutionPolicy Bypass -File .\scripts\android-sdk-profile.ps1 build --profiles android-35,android-36 --parallel --artifact apk --mode debug
-```
-
-Real-device verification entrypoints:
-
-```bash
-./scripts/verify-android-device.sh --profile android-36 --device-id <adb-device-id> --mode debug
-./scripts/verify-apple-device.sh --profile ios-15 --device-id <flutter-ios-device-id> --mode debug
-./scripts/verify-apple-device.sh --profile macos-12 --mode debug
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\verify-android-device.ps1 -Profile android-36 -DeviceId <adb-device-id> -Mode debug
-```
-
-Use the same profile family for bootstrap, build, and device verification. Do not mix `android-35` bootstrap with `android-36` device verification unless you are explicitly testing a cross-profile mismatch.
-
-Flutter shell:
-
-```bash
-cd products/vityo_app
-flutter analyze
-flutter test
-flutter build web
-```
-
-Windows Flutter shell:
-
-```powershell
-Set-Location frontend\vityo_app
-flutter pub get
-flutter analyze
-flutter test
-flutter build windows --debug
-```
-
-Repository privacy and architecture/documentation checks:
-
-```bash
-python3 scripts/vityo.py privacy
-python3 scripts/vityo.py architecture
-python3 scripts/docs-index.py --write
-```
-
-IDE architecture and security checks:
-
-```bash
+cargo fmt --manifest-path products/vityo_app/Cargo.toml --all -- --check
+cargo clippy --manifest-path products/vityo_app/Cargo.toml --workspace --all-targets -- -D warnings
+cargo test --manifest-path products/vityo_app/Cargo.toml --workspace
 python3 scripts/check_architecture_boundaries.py
+python3 scripts/check_product_line_boundaries.py
 python3 scripts/check_security_baseline.py
-git diff --check
+python3 scripts/secret-scan.py
+python3 scripts/github-actions-pin-gate.py --mode enforce
 ```
 
-`check_architecture_boundaries.py` enforces `view_ide/` and `ide/` as Flutter-free
-domain/application layers and `view_render/` as the presentation layer.
-`check_architecture_boundaries.py` enforces the Rust crate boundary rules.
-`check_security_baseline.py` protects sandbox execution, log redaction, secret storage, module
-manifest security, and Agent permission presentation. `performance-gate.py` verifies
-benchmark coverage for the performance-sensitive IDE paths.
-
-Linux host readiness gate (run inside WSL or a Linux container before full builds):
-
-```
-python3 scripts/check-linux-host-readiness-gate.py
-python3 scripts/check-linux-host-readiness-gate.py --json
-python3 scripts/check-linux-host-readiness-gate.py --check flutter
-```
-
-This gate detects and reports blocked states for Python, Dart/Flutter, npm,
-Chrome/Chromium, Docker image Flutter availability, and CRLF shell-script
-line-ending blockers. It does not detect Rust/Cargo or Rust coverage prerequisites; run
-`python3 scripts/vityo.py test` to verify Rust `1.88` or newer and prepare the selected toolchain's
-coverage component and pinned collector. Direct lower-level Rust build or coverage helpers still
-require their documented Rust/Cargo tools on `PATH`. The readiness gate never attempts to
-repair external SDKs or install packages. Exit codes: 0 all clear, 1 blocked
-items found, 2 warnings only.
-Unit tests:
-
-```
-python3 -m unittest tests.test_linux_host_readiness_gate -v
-```
-
-When Dart or Flutter is available and the change touches editor data structures, language cache,
-workspace graph, runtime events, Agent context packing, watchers, or UI virtualization, run the
-benchmark regression gate:
+## Build And Run
 
 ```bash
-python3 scripts/performance-gate.py --threshold 1.10
+cargo build --manifest-path products/vityo_app/Cargo.toml --bin vityo
+cargo run --manifest-path products/vityo_app/Cargo.toml --bin vityo
 ```
 
-Static release readiness without a release build:
+Independent Coding Agent:
 
 ```bash
-python3 scripts/release-readiness-gate.py --skip-build
+cargo test --manifest-path products/vityo_coding_agent/Cargo.toml
+cargo build --release --manifest-path products/vityo_coding_agent/Cargo.toml --bin vityo-coding-agent
 ```
 
-Full local delivery, including tests, coverage, release package, per-user installation, and launch:
+macOS bundle:
 
 ```bash
-python3 scripts/vityo.py deliver
+./packaging/macos/build-app-bundle.sh
+open products/vityo_app/target/release/Vityo.app
 ```
 
-### Ecosystem product-gate environment
-
-The required language-fixture stage resolves Styio in this order: explicit
-`--styio-bin`; `VITYO_STYIO_BIN` or `STYIO`; a built executable in the sibling checkout at the
-exact product-matrix revision; then a managed checkout under ignored
-`build/toolchains/styio-nightly/<sha>`. The managed resolver fetches and builds the exact public
-upstream commit without changing a sibling worktree. An explicitly selected executable that is
-missing or not from the pinned checkout fails `python3 scripts/vityo.py test`; the stage does not
-fall back to an unpinned `PATH` binary. Building the managed Styio tool requires CMake and LLVM 18
-CMake development files. CI uses the same resolver. Pafio is resolved or provisioned only when the
-real product matrix is enabled in CI or with `VITYO_PRODUCT_GATE=1`; that matrix creates its project
-through public `pafio new` and does not import a Pafio repository script or fixture factory.
-
-The scheduled Linux, Windows, and macOS jobs run independently and publish a
-platform-specific matrix evidence JSON containing the exact Vityo, Styio, and
-Pafio commits. That evidence proves the Vityo adapter matrix only; it keeps
-`productCapabilityComplete=false` until the separately versioned real product
-matrix satisfies the product capability claim.
-
-## Repository-Local Developer Cache
-
-Use the repository-root `.cache/` directory for project-specific development
-materials that are useful locally but must not be committed. Suitable contents
-include downloaded source archives or checkouts, reusable installers, portable
-developer tools, and expensive download caches.
-
-The cache is optional and reconstructible. Do not place canonical source,
-configuration, credentials, release evidence, or the only copy of an artifact
-under `.cache/`. Scripts that consume cached material must resolve the directory
-relative to the repository root, create missing subdirectories, and either
-re-download missing inputs or report a clear recovery action.
-
-Normal build and package-manager working directories keep their established
-locations: Flutter `.dart_tool/` and build output, Node `node_modules/`, and
-platform-generated state remain in their conventional project directories. The
-root `.gitignore` excludes `.cache/` from commits.
-
-## Subsystem-Specific Follow-Ups
-
-1. Flutter shell details: [../products/vityo_app/README.md](../products/vityo_app/README.md)
-3. Product and system design: [design/Vityo-System-Architecture.md](./design/Vityo-System-Architecture.md)
-4. Team and review routing: [teams/COORDINATION-RUNBOOK.md](./teams/COORDINATION-RUNBOOK.md)
-5. Host-local Windows workspace bootstrap: [../scripts/bootstrap-workspace.ps1](../scripts/bootstrap-workspace.ps1)
-6. Contribution workflow: [../CONTRIBUTING.md](../CONTRIBUTING.md)
-7. Release checklist: [governance/RELEASE-CHECKLIST.md](./governance/RELEASE-CHECKLIST.md)
-
-## Related Docs
-
-1. Docs tree guide: [README.md](./README.md)
-2. Product spec: [design/Vityo-Product-Spec.md](./design/Vityo-Product-Spec.md)
-3. Handwritten Web IDE handbook: [specs/HANDWRITTEN-WEB-IDE-ENGINEERING-HANDBOOK.md](./specs/HANDWRITTEN-WEB-IDE-ENGINEERING-HANDBOOK.md)
+Linux and Windows package contracts are declared under `packaging/`, but their Rust build/install automation remains a release gap.

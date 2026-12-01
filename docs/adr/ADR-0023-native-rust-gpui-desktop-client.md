@@ -1,4 +1,7 @@
 # ADR-0023: Native Rust GPUI Desktop Client
+**Purpose:** Record the owner-approved migration to the native Rust GPUI desktop client.
+
+**Last updated:** 2026-12-01
 
 **Status:** Accepted
 

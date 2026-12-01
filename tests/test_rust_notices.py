@@ -37,7 +37,7 @@ class RustNoticeGeneratorTest(unittest.TestCase):
             output = root / "build/evidence/rust-third-party-notices.txt"
             generated = {
                 "Coding Agent": "Apache-2.0\nagent-client-protocol 2.2.0",
-                "vityod": "MIT\nrusqlite 0.37.0",
+                "Vityo App": "MIT\nrusqlite 0.37.0",
             }
 
             def render(_root: Path, _tool: Path, label: str, _manifest: Path, _output: Path) -> str:
@@ -54,13 +54,13 @@ class RustNoticeGeneratorTest(unittest.TestCase):
                 [item.args[2:4] for item in render_workspace.call_args_list],
                 [
                     ("Coding Agent", self.generator.WORKSPACES[0][1]),
-                    ("vityod", self.generator.WORKSPACES[1][1]),
+                    ("Vityo App", self.generator.WORKSPACES[1][1]),
                 ],
             )
             notice = output.read_text(encoding="utf-8")
             self.assertIn("Coding Agent", notice)
             self.assertIn("agent-client-protocol 2.2.0", notice)
-            self.assertIn("vityod", notice)
+            self.assertIn("Vityo App", notice)
             self.assertIn("rusqlite 0.37.0", notice)
             self.assertTrue(notice.endswith("\n"))
             tool.assert_called_once_with(root)
@@ -342,7 +342,7 @@ class RustNoticeGeneratorTest(unittest.TestCase):
                     runpy.run_path(str(GENERATOR_PATH), run_name="__main__")
 
             self.assertEqual(exit_info.exception.code, 0)
-            self.assertEqual(output.read_text(encoding="utf-8"), "Coding Agent\n============\n\nLicense text\n\nvityod\n======\n\nLicense text\n")
+            self.assertEqual(output.read_text(encoding="utf-8"), "Coding Agent\n============\n\nLicense text\n\nVityo App\n=========\n\nLicense text\n")
             self.assertIn("OK: notice.txt", stdout.getvalue())
 
 

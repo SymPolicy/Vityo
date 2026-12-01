@@ -389,13 +389,11 @@ impl AcpToolRuntime {
         // per-call decision. Other tools keep the session option because the
         // grant stays scoped to the same tool, risk, and root.
         let process_call = call.name.starts_with("terminal/");
-        let mut options = vec![
-            PermissionOption::new(
-                PermissionOptionId::new("allow-once"),
-                "Allow once",
-                PermissionOptionKind::AllowOnce,
-            ),
-        ];
+        let mut options = vec![PermissionOption::new(
+            PermissionOptionId::new("allow-once"),
+            "Allow once",
+            PermissionOptionKind::AllowOnce,
+        )];
         if !process_call {
             options.push(PermissionOption::new(
                 PermissionOptionId::new("allow-always"),
@@ -1212,11 +1210,8 @@ mod tests {
                         !raw_text.contains(ENV_MARKER.as_str()),
                         "environment values never reach the approval surface"
                     );
-                    let kinds: Vec<PermissionOptionKind> = request
-                        .options
-                        .iter()
-                        .map(|option| option.kind)
-                        .collect();
+                    let kinds: Vec<PermissionOptionKind> =
+                        request.options.iter().map(|option| option.kind).collect();
                     assert!(
                         !kinds.contains(&PermissionOptionKind::AllowAlways),
                         "a process call never offers a blanket session grant"

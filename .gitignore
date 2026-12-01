@@ -37,7 +37,6 @@ node_modules/
 
 # Generated artifacts and build outputs
 **/.artifacts/
-**/.dart_tool/
 **/.gradle/
 **/.next/
 **/.nuxt/

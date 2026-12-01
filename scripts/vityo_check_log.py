@@ -30,8 +30,7 @@ def run_logged(command, *, cwd, environment=None) -> int:
     for flag in ("--output-path", "--receipt"):
         if flag in argv:
             reports.append(Path(cwd) / argv[argv.index(flag) + 1])
-    runners = {"vityo.py", "final.py", "project-coverage-gate.py", "python-coverage-gate.py",
-               "rust-coverage-gate.py", "vityo_quality.py"}
+    runners = {"vityo.py", "rust-coverage-gate.py"}
     if any(Path(arg).name in runners for arg in argv):
         env["VITYO_CHECK_LOG_DIR"] = str(directory / "children")
     else:

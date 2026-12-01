@@ -22,6 +22,10 @@ jobs:
         working-directory: products/vityo_app
       - run: cargo test --workspace
         working-directory: products/vityo_app
+      - run: cargo fmt --all -- --check
+        working-directory: products/vityo_coding_agent
+      - run: cargo test --workspace
+        working-directory: products/vityo_coding_agent
       - uses: EmbarkStudios/cargo-deny-action@3f24a8d2760514ac9f6e1c82d05c8b6e0c25421c # v2
         with:
           command: check

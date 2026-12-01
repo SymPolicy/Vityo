@@ -79,18 +79,26 @@ class VityoPrivacyTest(unittest.TestCase):
             + "home"
             + "/sample/project"
         )
-        fixture = vityo_privacy.scan_text(
+        fixture_rule = (
             "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md",
-            fixture_line,
+            "Unix home-directory path",
+            vityo_privacy.re.compile(r"Pattern-based redaction for:.*POSIX home paths"),
+            "The security specification documents Unix path-redaction coverage.",
         )
+        with patch.object(vityo_privacy, "INTENTIONAL_FIXTURE_RULES", (fixture_rule,)):
+            fixture = vityo_privacy.scan_text(
+                "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md",
+                fixture_line,
+            )
         self.assertEqual(len(fixture), 1)
         self.assertEqual(fixture[0].classification, "false_positive")
         self.assertIn("specification documents", fixture[0].judgement_basis)
 
-        same_content_elsewhere = vityo_privacy.scan_text(
-            "src/unrelated.py",
-            fixture_line,
-        )
+        with patch.object(vityo_privacy, "INTENTIONAL_FIXTURE_RULES", (fixture_rule,)):
+            same_content_elsewhere = vityo_privacy.scan_text(
+                "src/unrelated.py",
+                fixture_line,
+            )
         self.assertEqual(
             same_content_elsewhere[0].classification,
             "confirmed_exposure",
@@ -103,52 +111,18 @@ class VityoPrivacyTest(unittest.TestCase):
             ).ok
         )
 
-    def test_repository_fixture_exceptions_are_file_and_semantic_scoped(self) -> None:
-        fixture_paths = {
-            "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md",
-            "products/vityo_app/test/extension_marketplace_test.dart",
-            "products/vityo_app/test/file_system_manager_test.dart",
-            "products/vityo_app/test/foundation_test.dart",
-            "products/vityo_app/test/platform_context_test.dart",
-            "products/vityo_app/test/secret_redaction_test.dart",
-            "products/vityo_app/test/system_compatibility_managers_test.dart",
-            "products/vityo_app/test/workspace_file_index_test.dart",
-        }
-        for relative_path in sorted(fixture_paths):
-            with self.subTest(path=relative_path):
-                source = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
-                findings = vityo_privacy.scan_text(relative_path, source)
-                self.assertTrue(findings)
-                self.assertTrue(
-                    all(finding.classification == "false_positive" for finding in findings),
-                    [f"{finding.path}:{finding.line}:{finding.rule}" for finding in findings],
-                )
+    def test_rust_sources_are_scanned_as_production_sources(self) -> None:
+        relative_path = "products/vityo_app/crates/vityo-core/src/config.rs"
+        source = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
+        self.assertEqual(vityo_privacy.scan_text(relative_path, source), [])
 
-    def test_toolchain_paths_are_scanned_as_production_sources(self) -> None:
-        toolchain_sources = (
-            "products/vityo_app/lib/src/view_ide/toolchain/"
-            "native_compiler_toolchain_discovery_io.dart",
-            "products/vityo_app/lib/src/view_ide/toolchain/"
-            "styio_toolchain_discovery_io.dart",
+        home_path = "/" + "home" + "/" + "toolprofile" + "/.linuxbrew/bin/clang"
+        findings = vityo_privacy.scan_text(
+            relative_path,
+            "let candidate = \"" + home_path + "\";",
         )
-        for relative_path in toolchain_sources:
-            with self.subTest(path=relative_path):
-                source = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
-                self.assertEqual(vityo_privacy.scan_text(relative_path, source), [])
-
-                home_path = (
-                    "/" + "home" + "/" + "toolprofile" + "/.linuxbrew/bin/clang"
-                )
-                findings = vityo_privacy.scan_text(
-                    relative_path,
-                    "candidatePath = '" + home_path + "'",
-                )
-                self.assertEqual(len(findings), 1)
-                finding = findings[0]
-                self.assertEqual(
-                    finding.classification,
-                    "confirmed_exposure",
-                )
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].classification, "confirmed_exposure")
 
     def test_inert_api_placeholder_requires_explicit_marker(self) -> None:
         setting_name = "OPENAI" + "_API_KEY"
@@ -197,30 +171,6 @@ class VityoPrivacyTest(unittest.TestCase):
         self.assertNotIn("products/vityo_app/test/failures/old.txt", candidate_names)
         self.assertEqual(report.scanned_files, 4)
         self.assertEqual(report.findings, ())
-
-    def test_product_gate_does_not_print_matched_credentials(self) -> None:
-        token = "ghp_" + secrets.token_hex(18)
-        with tempfile.TemporaryDirectory(prefix="privacy-product-gate-") as temp_name:
-            root = Path(temp_name).resolve()
-            self._git(root, "init", "-q")
-            self._write(root, "config.txt", "TOKEN=" + token + "\n")
-            spec = importlib.util.spec_from_file_location(
-                "vityo_product_gate_privacy_test",
-                REPO_ROOT / "scripts" / "vityo-product-gate.py",
-            )
-            self.assertIsNotNone(spec)
-            self.assertIsNotNone(spec.loader if spec is not None else None)
-            assert spec is not None and spec.loader is not None
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[spec.name] = module
-            spec.loader.exec_module(module)
-            output = io.StringIO()
-            with patch.object(module, "REPO_ROOT", root), contextlib.redirect_stderr(output):
-                passed = module.check_no_secrets_in_tracked()
-
-        self.assertFalse(passed)
-        self.assertIn("config.txt:1", output.getvalue())
-        self.assertNotIn(token, output.getvalue())
 
     def test_cli_report_is_safe_and_fails_on_a_real_candidate(self) -> None:
         token = "ghp_" + secrets.token_hex(18)

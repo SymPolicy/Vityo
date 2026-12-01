@@ -94,7 +94,7 @@
 6. 若一次变更改动了三仓共同里程碑、repo exit、checkpoint ID 或跨仓 cutover 条件，本仓只更新相关 external handoff、设计基线或缺口登记；跨仓计划的权威副本留在上游 canonical 仓库。`docs/plans/` 持有本仓自己的交付计划与里程碑执行状态（内部工作区，不进入发布树），不作为上游计划的镜像。
 7. 若一次变更改动了 docs tree、索引生成规则、archive/rollup lifecycle、ignore-policy 或 fixture 反忽略规则，更新本文件、`../teams/COORDINATION-RUNBOOK.md` 和受影响目录入口。
 8. docs tree 变化后，必须运行 `python3 scripts/docs-lifecycle.py refresh`、`python3 scripts/docs-index.py --write`、`python3 scripts/docs-audit.py`。
-9. 根 `.gitignore` 若扩展 temp/build/log/cache 忽略规则，必须同批补 `docs/**` 与 `products/vityo_app/test/**` 的显式 negate 规则，并让 `python3 scripts/repo-hygiene-gate.py --mode tracked` 通过。
+9. 根 `.gitignore` 若扩展 temp/build/log/cache 忽略规则，必须同批补 `docs/**` 与 `products/vityo_app/test/**` 的显式 negate 规则。
 
 ## 3. 文件命名规则
 
@@ -118,4 +118,3 @@
 4. 任何实现如果违反已接受 ADR 或 `docs/adr/IMPLEMENTED-DECISIONS.md` 中仍为当前事实的决策摘要，必须先新增替代 ADR、更新 owner SSOT，或回滚计划。
 5. 维护边界变化必须能在 `docs/teams/` 中找到对应更新。
 6. `archive/rollups` 和 docs 自动化脚本必须保持可执行，不能退回人工维护模式。
-7. `scripts/repo-hygiene-gate.py` 必须持续校验 shared `.gitignore` baseline、fixture negate 规则和关键治理文档接线，不能退回“只查构建垃圾”的弱模式。
