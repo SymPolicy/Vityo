@@ -80,6 +80,9 @@ docs/audit/defects/
 !products/vityo_app/test/**/*.tmp
 !products/vityo_app/test/**/*.log
 
+# Hidden lock files are runtime state, not repository source.
+**/.*.lock
+
 # Ephemeral browser-tool captures are host-local state.
 products/vityo_app/.playwright-cli/
 
