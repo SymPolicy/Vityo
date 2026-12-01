@@ -14,7 +14,7 @@ Direct external dependencies declared by `products/vityo_app/Cargo.toml`:
 |---|---|---|---|---|---|
 | `gpui-pre` | =0.3.14 | Apache-2.0 | crates.io, imported as `gpui` | Native GPUI entity, rendering, input, window, menu, and application framework | Runtime |
 | `gpui-pre-platform` | =0.3.14 with `runtime_shaders`, `font-kit` | Apache-2.0 | crates.io, imported as `gpui_platform` | GPUI platform runtime and shader-backed native desktop integration | Runtime |
-| `rusqlite` | ^0.37 with `bundled` | MIT | crates.io | Durable local workspace state storage in `vityo-kernel` | Runtime |
+| `rusqlite` | =0.41.0 with `bundled` | MIT | crates.io | Durable local workspace state storage in `vityo-kernel` | Runtime |
 | `portable-pty` | ^0.9 | MIT | crates.io | Linux/macOS PTY and Windows ConPTY process transport in `vityo-runtime` | Runtime |
 | `keyring` | =4.2.0, v1 API | MIT OR Apache-2.0 | crates.io | Operating-system credential storage for provider token secret references | Runtime |
 | `notify` | ^8.2 | CC0-1.0 | crates.io | Workspace filesystem change notifications | Runtime |
@@ -43,7 +43,7 @@ Direct external dependencies declared by `products/vityo_coding_agent/Cargo.toml
 | `futures` | ^0.3 | MIT OR Apache-2.0 | Async stream composition | Runtime |
 | `keyring` | pinned in manifest | MIT OR Apache-2.0 | Native credential lookup by configured secret reference | Runtime |
 | `reqwest` | pinned in manifest | MIT OR Apache-2.0 | TLS HTTP transport for configured OpenAI-compatible providers | Runtime |
-| `rmcp` | pinned in manifest | Apache-2.0 | MCP client types and child-process transport library support | Runtime |
+| `rmcp` | =3.9.0 | Apache-2.0 | MCP client types and child-process transport library support | Runtime |
 | `secrecy` | pinned in manifest | Apache-2.0 OR MIT | Secret-marked credential values | Runtime |
 | `serde` | ^1.0 | MIT OR Apache-2.0 | Typed protocol, provider, session, policy, and tool serialization | Runtime |
 | `serde_json` | ^1.0 | MIT OR Apache-2.0 | JSON protocol and persisted-state serialization | Runtime |

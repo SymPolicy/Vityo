@@ -1,9 +1,10 @@
 # cargo-deny policy: license compliance and supply-chain governance for the
 # rust workspace. Forbidden copyleft markers mirror the retired dart-era
-# policy: GPL-2.0/3.0, AGPL, SSPL never ship.
+# policy: copyleft and non-permissive licenses never ship; licenses not in
+# the explicit allow list are rejected.
 
 [advisories]
-db-url = "https://github.com/rustsec/advisory-db"
+db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
 ignore = []
 
@@ -29,12 +30,7 @@ allow = [
     "CC0-1.0",
     "0BSD",
 ]
-deny = [
-    "GPL-2.0",
-    "GPL-3.0",
-    "AGPL-3.0",
-    "SSPL-1.0",
-]
+
 exceptions = []
 
 [sources]

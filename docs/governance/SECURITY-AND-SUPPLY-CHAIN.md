@@ -36,7 +36,7 @@ Security-sensitive implementation ownership is therefore in the current Rust cra
 
 Dependabot covers GitHub Actions and the two Rust manifest directories: `/products/vityo_app` and `/products/vityo_coding_agent`.
 
-Rust dependency policy is enforced through `cargo-deny` and `products/vityo_app/deny.toml`:
+Rust dependency policy is enforced through `cargo-deny`, `products/vityo_app/deny.toml`, and `products/vityo_coding_agent/deny.toml`:
 
 - unknown registries and unknown git sources are denied
 - yanked crates are denied

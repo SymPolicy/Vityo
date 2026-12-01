@@ -9,9 +9,9 @@ publish.workspace = true
 [dependencies]
 libc.workspace = true
 portable-pty.workspace = true
-vityo-agent-host = { path = "../vityo-agent-host" }
-vityo-kernel = { path = "../vityo-kernel" }
-vityo-workspace = { path = "../vityo-workspace" }
+vityo-agent-host = { path = "../vityo-agent-host", version = "0.2.0" }
+vityo-kernel = { path = "../vityo-kernel", version = "0.2.0" }
+vityo-workspace = { path = "../vityo-workspace", version = "0.2.0" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

@@ -42,6 +42,7 @@ The retired Flutter/Dart client, JavaScript prototype, Node/npm tooling, mobile 
 - `products/vityo_app/Cargo.toml` and `Cargo.lock`
 - `products/vityo_coding_agent/Cargo.toml` and `Cargo.lock`
 - `products/vityo_app/deny.toml`
+- `products/vityo_coding_agent/deny.toml`
 - `toolchain/licenses/about.toml` and `toolchain/licenses/third-party-notices.txt.hbs`
 
 Update this document whenever a language, runtime, package manager, first-party component, external component, dependency manifest, gate, or workflow boundary is added, removed, renamed, or retired.

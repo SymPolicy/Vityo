@@ -204,6 +204,18 @@
         "macos",
         "signing"
       ]
+    },
+    {
+      "id": "cargo-deny",
+      "kind": "gate",
+      "status": "current",
+      "path": "products/vityo_app/deny.toml",
+      "command": "cargo deny --manifest-path products/vityo_app/Cargo.toml check && cargo deny --manifest-path products/vityo_coding_agent/Cargo.toml check",
+      "scope": [
+        "rust",
+        "supply-chain",
+        "license"
+      ]
     }
   ],
   "skills": [
@@ -218,7 +230,8 @@
         "linux-packaging-gate",
         "macos-signing",
         "rust-coverage-gate",
-        "vityo-rust-notices"
+        "vityo-rust-notices",
+        "cargo-deny"
       ]
     },
     {
@@ -240,7 +253,8 @@
         "architecture-boundaries",
         "product-line-boundaries",
         "rust-coverage-gate",
-        "vityo-rust-notices"
+        "vityo-rust-notices",
+        "cargo-deny"
       ]
     },
     {
@@ -249,7 +263,8 @@
       "backing_tools": [
         "security-baseline",
         "secret-scan",
-        "github-actions-pin-gate"
+        "github-actions-pin-gate",
+        "cargo-deny"
       ]
     }
   ],
@@ -268,7 +283,8 @@
       "maintenance_tools": [
         "cargo-clippy",
         "cargo-test",
-        "architecture-boundaries"
+        "architecture-boundaries",
+        "cargo-deny"
       ],
       "skills": [
         "rust-workspace-maintenance"
@@ -302,7 +318,8 @@
       ],
       "maintenance_tools": [
         "coding-agent-cargo-test",
-        "product-line-boundaries"
+        "product-line-boundaries",
+        "cargo-deny"
       ],
       "skills": [
         "rust-workspace-maintenance"
@@ -318,7 +335,8 @@
       "maintenance_tools": [
         "linux-packaging-gate",
         "macos-signing",
-        "vityo-rust-notices"
+        "vityo-rust-notices",
+        "cargo-deny"
       ],
       "skills": [
         "release-operations"
