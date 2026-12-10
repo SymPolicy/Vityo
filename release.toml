@@ -1,7 +1,4 @@
-# Release metadata — the license-field carrier for this source
-# repository, which has no Cargo/npm manifest. The six-repo release
-# matrix and the repository audit gate's "matching package metadata"
-# requirement read `package.license` here.
+# The repository has no root Cargo or npm manifest; release license metadata is declared here.
 schema = 1
 
 [package]

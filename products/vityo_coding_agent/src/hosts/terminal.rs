@@ -12,6 +12,7 @@ use agent_client_protocol::{
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
+use vityo_runtime_config::runtime_config;
 
 use crate::{
     contracts::JsonObject,
@@ -20,8 +21,6 @@ use crate::{
         ToolSourceKind,
     },
 };
-
-const MAX_RESULT_BYTES: usize = 256 * 1024;
 
 #[derive(Clone, Copy)]
 enum TerminalOperation {
@@ -98,7 +97,7 @@ pub(crate) fn build_terminal_tools(
                     path_argument.map(str::to_owned),
                     None,
                     BTreeMap::new(),
-                    MAX_RESULT_BYTES,
+                    runtime_config().coding_agent.terminal.maximum_result_bytes,
                 )?;
                 if path_argument.is_some() {
                     descriptor = descriptor.with_path_domain(ToolPathDomain::HostManaged)?;
@@ -329,11 +328,12 @@ fn optional_env(
 }
 
 fn output_byte_limit(arguments: &JsonObject) -> Result<u64, ToolAdapterError> {
+    let settings = runtime_config();
     match arguments.get("outputByteLimit") {
-        None => Ok(MAX_RESULT_BYTES as u64),
+        None => Ok(settings.coding_agent.terminal.maximum_result_bytes as u64),
         Some(value) => value
             .as_u64()
-            .filter(|limit| *limit <= MAX_RESULT_BYTES as u64)
+            .filter(|limit| *limit <= settings.coding_agent.terminal.maximum_result_bytes as u64)
             .ok_or_else(invalid_arguments),
     }
 }
@@ -405,9 +405,12 @@ mod tests {
         assert!(optional_string_array(&args, "args").is_err());
         assert_eq!(
             output_byte_limit(&JsonObject::new()).unwrap(),
-            MAX_RESULT_BYTES as u64
+            runtime_config().coding_agent.terminal.maximum_result_bytes as u64
         );
-        args.insert("outputByteLimit".into(), json!(MAX_RESULT_BYTES + 1));
+        args.insert(
+            "outputByteLimit".into(),
+            json!(runtime_config().coding_agent.terminal.maximum_result_bytes + 1),
+        );
         assert!(output_byte_limit(&args).is_err());
     }
 

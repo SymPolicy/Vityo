@@ -35,12 +35,10 @@
 | 文档目录与更新规则 | `DOCUMENTATION-POLICY.md` | 链接 |
 | 人机协作、变更批处理要求 | `CONTRIBUTOR-AND-AGENT-SPEC.md` | 链接 |
 | 团队 ownership、review routing、handoff | `../teams/COORDINATION-RUNBOOK.md` | 链接 |
-| 三仓统一交付总纲 | 上游 `styio-nightly` canonical plan | 跨仓权威留上游；`docs/plans/`（内部工作区，不进入发布树）只持有本仓交付计划与里程碑执行状态，不是上游镜像 |
-| 三仓文件治理对齐 | 上游 `styio-nightly` canonical governance plan | 跨仓权威留上游；`docs/plans/`（内部工作区，不进入发布树）只持有本仓交付计划与里程碑执行状态，不是上游镜像 |
 | 第三方依赖清单 | `THIRD-PARTY.md` | 与实现同步更新 |
 | `styio` 对接边界与接口合同 | `../external/for-styio/` | 链接 |
 | `pafio` 对接边界与接口合同 | `../external/for-pafio/` | 链接 |
-| Repository-owned execution guidance | `../plan/EXECUTION-RUNBOOK.md` | Link; installed planning-tool state remains in its configured workspace |
+| Repository-owned execution guidance | `../plan/EXECUTION-RUNBOOK.md` | Link |
 | 测试与验收映射 | `../assets/workflow/TEST-CATALOG.md` | 链接 |
 | 架构裁决与已实现决策 | `../adr/` | 只保留仍需评审的 ADR 与当前实现决策摘要 |
 | 未决风险与冲突 | `../review/Logic-Conflicts.md` | 链接 |
@@ -48,15 +46,12 @@
 ### 0.5 文档状态
 
 1. `docs/design/` 是产品、系统、已交付设计基线和活跃缺口登记的 SSOT。
-2. `docs/plan/` contains repository-owned planning material and execution guidance when present.
-   It is not a mandatory or authoritative workspace for an installed planning tool; active state
-   follows that tool's configured workspace. Do not mirror external state or infer execution
-   authority from a plan. Product facts remain grounded in their requirements, evidence,
-   architecture, and validation contracts.
+2. `docs/plan/` contains repository-owned milestone descriptions and execution guidance. Keep
+   product facts in the owning requirements, architecture, and validation documents.
 3. `docs/rollups/` 负责压缩当前状态和活跃缺口，不替代 owner 文档。
 4. `docs/history/` 负责活跃恢复记录；原始历史一旦退役，应迁入 `docs/archive/`。
 5. `docs/archive/` 负责归档 provenance 与 lifecycle 元数据，不用来隐藏仍活跃的 owner 文档。
-6. `docs/plan/` may contain maintained product plans and task lists organized by function. Dates and version numbers are state metadata, not directory, entrypoint, or task identity. `docs/plans/` holds the repository's own working task state for the active delivery programme, kept out of the published tree.
+6. Organize milestone documents by capability. Use dates and versions as metadata rather than as directory or entrypoint names.
 7. `docs/review/` 中的未决问题一旦裁决，应按评审需要迁入 ADR，或在实现吸收到 owner SSOT 后压缩进 `docs/adr/IMPLEMENTED-DECISIONS.md`，并在 review 文档中回填链接。
 
 ## 1. 目录职责
@@ -66,7 +61,6 @@
 | `docs/design/` | 产品规格、系统架构、核心术语、不变量、已交付设计基线、活跃缺口登记 |
 | `docs/specs/` | 文档策略、仓库边界、协作规范、依赖清单 |
 | `docs/plan/` | 冻结的阶段目标、任务表与门禁 |
-| `docs/plans/` | 本仓当前交付计划的内部任务状态与里程碑检查面（内部协调状态，不进入发布树） |
 | `docs/adr/` | 仍需直接评审的架构决策记录与当前已实现决策摘要 |
 | `docs/review/` | 风险、冲突、待裁决问题 |
 | `docs/assets/` | 测试目录、复用交付资产 |
@@ -91,7 +85,7 @@
 3. 新增一个长期架构边界时，必须新增或更新设计文档；仍需直接评审时新增 ADR，实现并吸收到 owner SSOT 后压缩进 `docs/adr/IMPLEMENTED-DECISIONS.md`，不能只写在缺口登记里。
 4. 新增一个重要风险但尚未裁决时，先写入 `review/Logic-Conflicts.md`。
 5. 若一次变更改变了维护责任、review 触发条件或恢复路径，必须同步更新受影响的 `../teams/*.md` 与 `../teams/COORDINATION-RUNBOOK.md`。
-6. 若一次变更改动了三仓共同里程碑、repo exit、checkpoint ID 或跨仓 cutover 条件，本仓只更新相关 external handoff、设计基线或缺口登记；跨仓计划的权威副本留在上游 canonical 仓库。`docs/plans/` 持有本仓自己的交付计划与里程碑执行状态（内部工作区，不进入发布树），不作为上游计划的镜像。
+6. If an integration contract changes, update its handoff under `docs/external/` and any affected design baseline or gap register under `docs/design/`.
 7. 若一次变更改动了 docs tree、索引生成规则、archive/rollup lifecycle、ignore-policy 或 fixture 反忽略规则，更新本文件、`../teams/COORDINATION-RUNBOOK.md` 和受影响目录入口。
 8. docs tree 变化后，必须运行 `python3 scripts/docs-lifecycle.py refresh`、`python3 scripts/docs-index.py --write`、`python3 scripts/docs-audit.py`。
 9. 根 `.gitignore` 若扩展 temp/build/log/cache 忽略规则，必须同批补 `docs/**` 与 `products/vityo_app/test/**` 的显式 negate 规则，并让 `python3 scripts/repo-hygiene-gate.py --mode tracked` 通过。
@@ -100,12 +94,8 @@
 
 1. 设计级文档使用稳定主题名，优先 `Vityo-*.md`。
 2. 规范文件使用稳定全大写或描述性短横线命名。
-3. Use `docs/plan/` for repository-owned product planning documents and execution guidance when
-   present, and `docs/plans/` for the repository's own internal delivery programme state (kept out of the published tree). Active state
-   for an installed planning tool follows that tool's configured workspace;
-   `docs/plan/` neither requires a planning tool nor grants execution authority. Keep product facts
-   in their owner documents. Do not mirror external tool state here or restore a retired local
-   validator; use the current tool for state it owns.
+3. Use `docs/plan/` for maintained milestone descriptions and execution guidance. Keep product
+   facts in their owner documents and link to the test catalog for validation.
 4. 历史、审计和 rollup 文件使用稳定主题名；日期只能写入 `Date`、`Last updated` 或正文状态说明。
 5. 独立 ADR 文件严格使用 `ADR-XXXX-<slug>.md`；`docs/adr/IMPLEMENTED-DECISIONS.md` 不编号，只作为当前已实现决策的压缩索引。
 6. 里程碑文件使用稳定功能主题名；不得使用日期目录、版本号目录、阶段编号前缀或 `00-` 入口文件组织里程碑。

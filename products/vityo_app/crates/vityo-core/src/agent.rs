@@ -8,6 +8,7 @@ use std::{
 use serde_json::json;
 use vityo_agent_host::{AcpClientCapabilities, AcpRuntime, AgentProcessLaunch};
 use vityo_runtime::{ManagedPtyRegistry, PtyLaunch};
+use vityo_runtime_config::runtime_config;
 
 use crate::{CoreError, workspace::WorkspaceManager};
 
@@ -111,8 +112,6 @@ pub fn discover_coding_agent_binary() -> Option<PathBuf> {
     None
 }
 
-const MAX_AGENT_MESSAGES: usize = 1000;
-
 pub struct AgentBridge {
     runtime: AcpRuntime,
     ptys: ManagedPtyRegistry,
@@ -134,9 +133,15 @@ impl Default for AgentBridge {
 
 impl AgentBridge {
     pub fn new() -> Self {
+        let _operation = vityo_runtime_config::Operation::begin();
         Self {
             runtime: AcpRuntime::default(),
-            ptys: ManagedPtyRegistry::new(8, 512 * 1024),
+            ptys: ManagedPtyRegistry::configured(|c| {
+                (
+                    c.ide.agent_host.maximum_terminal_sessions,
+                    c.ide.agent_host.maximum_terminal_output_bytes,
+                )
+            }),
             mode: AgentLinkMode::Unconfigured,
             messages: Vec::new(),
             permissions: Vec::new(),
@@ -170,6 +175,7 @@ impl AgentBridge {
         session_dir: &Path,
         workspace_root: &Path,
     ) -> Result<(), CoreError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         if !provider_config.is_file() {
             self.mode = AgentLinkMode::Unconfigured;
             self.push(AgentRole::System, "agent provider is not configured", false);
@@ -201,6 +207,9 @@ impl AgentBridge {
         fs::create_dir_all(session_dir)?;
         self.mode = AgentLinkMode::Connecting;
         let launch = AgentProcessLaunch {
+            runtime_config_path: vityo_runtime_config::runtime_config_service()
+                .path()
+                .map(Path::to_path_buf),
             agent_id: "vityo-coding-agent".to_owned(),
             executable: binary,
             arguments: vec![
@@ -228,15 +237,15 @@ impl AgentBridge {
                 write_text_file: true,
                 terminal: true,
             },
-            1024 * 1024,
-            Duration::from_secs(10),
+            runtime_config().ide.agent_host.maximum_message_bytes,
+            None,
         );
         match connection {
             Ok(connection) => {
                 let workspace = workspace_root.to_string_lossy().to_string();
                 let session = self
                     .runtime
-                    .new_session(&connection.agent_id, &workspace, Duration::from_secs(10))
+                    .new_session(&connection.agent_id, &workspace, None)
                     .map_err(|error| CoreError::Agent(format!("ACP session failed: {error:?}")))?;
                 self.agent_id = Some(connection.agent_id);
                 self.session_id = Some(session.session_id);
@@ -274,6 +283,7 @@ impl AgentBridge {
     }
 
     pub fn poll(&mut self, workspace: &mut WorkspaceManager) -> Result<(), CoreError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let session = self.session_id.clone().ok_or(CoreError::AgentUnavailable)?;
         let result = self
             .runtime
@@ -428,6 +438,8 @@ impl AgentBridge {
     }
 
     fn terminal_create_operation(&mut self, params: &serde_json::Value) -> serde_json::Value {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
         let Some(command) = params.get("command").and_then(|v| v.as_str()) else {
             return json!({"errorCode":"invalid_params","message":"command is required"});
         };
@@ -464,8 +476,11 @@ impl AgentBridge {
         let output_limit = params
             .get("outputByteLimit")
             .and_then(|v| v.as_u64())
-            .unwrap_or(256 * 1024)
-            .clamp(1, 512 * 1024) as usize;
+            .unwrap_or(settings.ide.agent_host.default_terminal_output_limit_bytes as u64)
+            .clamp(
+                1,
+                settings.ide.agent_host.maximum_terminal_output_limit_bytes as u64,
+            ) as usize;
         let terminal_id = format!("terminal-{}", uuid::Uuid::new_v4());
         match self.ptys.start(PtyLaunch {
             id: terminal_id.clone(),
@@ -473,8 +488,8 @@ impl AgentBridge {
             arguments,
             working_directory,
             environment,
-            rows: 24,
-            cols: 80,
+            rows: settings.ide.agent_host.terminal_default_rows,
+            cols: settings.ide.agent_host.terminal_default_cols,
         }) {
             Ok(stream_id) => {
                 self.terminal_states.insert(
@@ -511,13 +526,17 @@ impl AgentBridge {
     }
 
     fn terminal_wait_operation(&mut self, params: &serde_json::Value) -> serde_json::Value {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
         let Some(terminal_id) = params.get("terminalId").and_then(|v| v.as_str()) else {
             return json!({"errorCode":"invalid_params","message":"terminalId is required"});
         };
         loop {
             match self.drain_terminal(terminal_id) {
                 Ok((_, _, Some(exit_code))) => return json!({"exitCode": exit_code}),
-                Ok((_, _, None)) => std::thread::sleep(Duration::from_millis(10)),
+                Ok((_, _, None)) => std::thread::sleep(Duration::from_millis(
+                    settings.ide.agent_host.terminal_wait_poll_interval_ms,
+                )),
                 Err(message) => {
                     return json!({"errorCode":"unknown_terminal","message":message});
                 }
@@ -567,7 +586,10 @@ impl AgentBridge {
             .ok_or_else(|| "terminal is unknown".to_owned())?;
         let chunk = self
             .ptys
-            .drain(stream_id, 256 * 1024)
+            .drain(
+                stream_id,
+                runtime_config().ide.agent_host.terminal_drain_bytes,
+            )
             .map_err(|_| "terminal output is unavailable".to_owned())?;
         let state = self
             .terminal_states
@@ -919,8 +941,9 @@ impl AgentBridge {
     fn push(&mut self, role: AgentRole, text: &str, demo: bool) {
         let id = format!("message-{}", self.next_message);
         self.next_message += 1;
-        if self.messages.len() >= MAX_AGENT_MESSAGES {
-            let overflow = self.messages.len() + 1 - MAX_AGENT_MESSAGES;
+        let maximum_messages = runtime_config().ide.agent_host.maximum_agent_messages;
+        if self.messages.len() >= maximum_messages {
+            let overflow = self.messages.len() + 1 - maximum_messages;
             self.messages.drain(..overflow);
         }
         self.messages.push(AgentMessage {

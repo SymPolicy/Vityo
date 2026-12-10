@@ -4,10 +4,9 @@ use std::{fs, io::Read, path::Path};
 
 use secrecy::SecretString;
 use serde::Deserialize;
+use vityo_runtime_config::runtime_config;
 
 use super::{budget::UsageBudget, types::ModelProviderCapabilities};
-
-const MAX_PROVIDER_CONFIG_BYTES: u64 = 64 * 1024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -31,6 +30,7 @@ pub struct ProviderCapabilitiesConfig {
     #[serde(default)]
     pub output_tokens: Option<u32>,
     pub supports_tools: bool,
+    #[serde(default = "default_max_concurrency")]
     pub max_concurrency: usize,
 }
 
@@ -78,6 +78,8 @@ pub struct SecretReference {
 
 impl ProviderConfig {
     pub fn read(path: impl AsRef<Path>) -> Result<Self, ProviderConfigError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
         let path = path.as_ref();
         if !path.is_absolute() {
             return Err(ProviderConfigError::InvalidConfiguration);
@@ -86,20 +88,23 @@ impl ProviderConfig {
         let metadata = file
             .metadata()
             .map_err(|_| ProviderConfigError::ConfigurationRequired)?;
-        if !metadata.is_file() || metadata.len() > MAX_PROVIDER_CONFIG_BYTES {
+        if !metadata.is_file()
+            || metadata.len() > settings.coding_agent.provider.provider_config_bytes
+        {
             return Err(ProviderConfigError::InvalidConfiguration);
         }
         let mut content = Vec::with_capacity(metadata.len() as usize);
-        file.take(MAX_PROVIDER_CONFIG_BYTES + 1)
+        file.take(settings.coding_agent.provider.provider_config_bytes + 1)
             .read_to_end(&mut content)
             .map_err(|_| ProviderConfigError::ConfigurationRequired)?;
-        if content.len() as u64 > MAX_PROVIDER_CONFIG_BYTES {
+        if content.len() as u64 > settings.coding_agent.provider.provider_config_bytes {
             return Err(ProviderConfigError::InvalidConfiguration);
         }
         Self::parse(&content)
     }
 
     pub fn parse(content: &[u8]) -> Result<Self, ProviderConfigError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let config = serde_json::from_slice::<Self>(content)
             .map_err(|_| ProviderConfigError::InvalidConfiguration)?;
         config.validate()?;
@@ -218,26 +223,42 @@ impl ProviderConfigError {
     }
 }
 
+fn default_max_concurrency() -> usize {
+    runtime_config().ide.model_defaults.max_concurrency
+}
+
 fn default_output_bytes() -> usize {
-    256 * 1024
+    runtime_config()
+        .coding_agent
+        .provider
+        .max_buffered_output_bytes
 }
 
 fn default_argument_bytes() -> usize {
-    64 * 1024
+    runtime_config()
+        .coding_agent
+        .provider
+        .max_tool_argument_bytes
 }
 
 fn default_tool_buffer_bytes() -> usize {
-    256 * 1024
+    runtime_config()
+        .coding_agent
+        .provider
+        .max_buffered_tool_bytes
 }
 
 fn default_pending_tools() -> usize {
-    16
+    runtime_config()
+        .coding_agent
+        .provider
+        .max_pending_tool_calls
 }
 
 fn default_tool_calls() -> usize {
-    64
+    runtime_config().coding_agent.provider.max_tool_calls
 }
 
 fn default_schema_bytes() -> usize {
-    256 * 1024
+    runtime_config().coding_agent.provider.max_tool_schema_bytes
 }

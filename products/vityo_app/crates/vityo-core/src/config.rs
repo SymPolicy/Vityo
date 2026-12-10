@@ -6,6 +6,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+use vityo_runtime_config::runtime_config;
 
 use crate::CoreError;
 
@@ -23,6 +24,9 @@ impl ConfigStore {
     }
 
     pub fn default_user_dir() -> PathBuf {
+        if let Some(configured) = runtime_config().ide.paths.workbench_directory.as_ref() {
+            return PathBuf::from(configured);
+        }
         std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."))
@@ -103,7 +107,7 @@ impl ConfigStore {
                 context_tokens: config.context_tokens,
                 output_tokens: config.output_tokens,
                 supports_tools: true,
-                max_concurrency: ModelConfig::default_max_concurrency(),
+                max_concurrency: runtime_config().ide.model_defaults.max_concurrency,
             },
             limits: ProviderLimits {
                 max_total_tokens: None,
@@ -154,20 +158,25 @@ pub struct WorkspacePref {
 
 impl WorkspacePref {
     pub fn normalize(&mut self) {
+        let settings = runtime_config();
         let mut seen = HashSet::new();
         self.recent.retain(|path| seen.insert(path.clone()));
-        self.recent.truncate(12);
+        self.recent
+            .truncate(settings.ide.workspace.recent_workspace_maximum);
         let mut attached_seen = HashSet::new();
         self.attached_roots
             .retain(|path| attached_seen.insert(path.clone()));
-        self.attached_roots.truncate(12);
+        self.attached_roots
+            .truncate(settings.ide.workspace.recent_workspace_maximum);
         if let Some(root) = &self.root {
             self.recent.retain(|path| path != root);
             self.recent.insert(0, root.clone());
-            self.recent.truncate(12);
+            self.recent
+                .truncate(settings.ide.workspace.recent_workspace_maximum);
             if !self.attached_roots.contains(root) {
                 self.attached_roots.insert(0, root.clone());
-                self.attached_roots.truncate(12);
+                self.attached_roots
+                    .truncate(settings.ide.workspace.recent_workspace_maximum);
             }
         }
     }
@@ -205,31 +214,21 @@ impl Default for ModelConfig {
 
 impl ModelConfig {
     pub fn deepseek() -> Self {
-        let defaults: serde_json::Value = serde_json::from_str(include_str!("../assets/model-defaults.json"))
-            .expect("model-defaults.json must be valid");
+        let config = runtime_config();
+        let defaults = &config.ide.model_defaults;
         Self {
             provider: ModelProviderKind::DeepSeek,
-            endpoint_base: defaults["endpoint_base"].as_str().expect("endpoint_base").to_owned(),
-            candidates: defaults["candidates"]
-                .as_array()
-                .expect("candidates")
-                .iter()
-                .filter_map(|c| c.as_str().map(str::to_owned))
-                .collect(),
-            default_model: defaults["default_model"].as_str().expect("default_model").to_owned(),
-            context_tokens: defaults["context_tokens"].as_u64().expect("context_tokens") as u32,
-            output_tokens: defaults["output_tokens"].as_u64().map(|v| v as u32),
+            endpoint_base: defaults.endpoint_base.clone(),
+            candidates: defaults.candidates.clone(),
+            default_model: defaults.default_model.clone(),
+            context_tokens: defaults.context_tokens,
+            output_tokens: defaults.output_tokens,
         }
     }
 
-    pub fn default_max_concurrency() -> usize {
-        let defaults: serde_json::Value = serde_json::from_str(include_str!("../assets/model-defaults.json"))
-            .expect("model-defaults.json must be valid");
-        defaults["max_concurrency"].as_u64().expect("max_concurrency") as usize
-    }
-
     pub fn validate(&self) -> Result<(), CoreError> {
-        validate_endpoint(&self.endpoint_base)?;
+        vityo_runtime_config::validate_endpoint(&self.endpoint_base)
+            .map_err(CoreError::InvalidConfig)?;
         if self.default_model.trim().is_empty() {
             return Err(CoreError::InvalidConfig("model must not be empty"));
         }
@@ -245,59 +244,6 @@ impl ModelConfig {
         }
         Ok(())
     }
-}
-
-fn validate_endpoint(endpoint: &str) -> Result<(), CoreError> {
-    let rest = endpoint
-        .strip_prefix("https://")
-        .ok_or(CoreError::InvalidConfig("endpoint must use https"))?;
-    if rest.is_empty() || rest.chars().any(char::is_whitespace) {
-        return Err(CoreError::InvalidConfig("endpoint host must not be empty"));
-    }
-    if rest.contains('?') || rest.contains('#') {
-        return Err(CoreError::InvalidConfig(
-            "endpoint must not contain query or fragment",
-        ));
-    }
-    let authority = rest.split('/').next().unwrap_or_default();
-    if authority.is_empty() || authority.contains('@') {
-        return Err(CoreError::InvalidConfig(
-            "endpoint host must not be empty or contain user info",
-        ));
-    }
-    if !valid_url_authority(authority) {
-        return Err(CoreError::InvalidConfig("endpoint host or port is invalid"));
-    }
-    Ok(())
-}
-
-fn valid_url_authority(authority: &str) -> bool {
-    let (host, port) = if let Some(rest) = authority.strip_prefix('[') {
-        let Some((host, suffix)) = rest.split_once(']') else {
-            return false;
-        };
-        if host.is_empty() {
-            return false;
-        }
-        if suffix.is_empty() {
-            return true;
-        }
-        let Some(port) = suffix.strip_prefix(':') else {
-            return false;
-        };
-        (host, port)
-    } else {
-        match authority.split(':').collect::<Vec<_>>().as_slice() {
-            [host] => return !host.is_empty(),
-            [host, port] => (*host, *port),
-            _ => return false,
-        }
-    };
-    !host.is_empty()
-        && !port.is_empty()
-        && port.len() <= 5
-        && port.bytes().all(|byte| byte.is_ascii_digit())
-        && port.parse::<u16>().is_ok()
 }
 
 #[derive(Serialize)]

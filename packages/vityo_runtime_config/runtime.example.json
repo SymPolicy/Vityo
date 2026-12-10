@@ -1,0 +1,129 @@
+{
+  "ide": {
+    "workspace": {
+      "maximumFileBytes": 524288,
+      "maximumListEntries": 50000,
+      "maximumWatchEvents": 1024,
+      "maximumIndexedFiles": 10000,
+      "maximumIndexedTextBytes": 33554432,
+      "searchQueryMaximumBytes": 1024,
+      "searchMaximumResults": 1000,
+      "recentWorkspaceMaximum": 12,
+      "undoMaximumStates": 100
+    },
+    "runtime": {
+      "eventJournalCapacity": 4096,
+      "maximumJobs": 128,
+      "maximumJobOutputBytes": 1048576,
+      "maximumPtySessions": 128,
+      "maximumPtyOutputBytes": 1048576,
+      "maximumTasks": 128,
+      "maximumTaskOutputBytes": 1048576,
+      "maximumProtocolProcesses": 64,
+      "maximumProtocolProcessBufferedBytes": 8388608,
+      "ioChunkBytes": 8192,
+      "maximumStreamDrainBytes": 262144,
+      "maximumProcessWriteBytes": 1048576
+    },
+    "agentHost": {
+      "maximumProcesses": 64,
+      "maximumBufferedBytes": 8388608,
+      "maximumMessageBytes": 1048576,
+      "eventsPerSession": 4096,
+      "clientOperationsPerSession": 64,
+      "completedClientOperations": 256,
+      "pollBatchMessages": 128,
+      "requestPollIntervalMs": 5,
+      "terminalWaitPollIntervalMs": 10,
+      "maximumAgentMessages": 1000,
+      "maximumTerminalSessions": 8,
+      "maximumTerminalOutputBytes": 524288,
+      "defaultTerminalOutputLimitBytes": 262144,
+      "maximumTerminalOutputLimitBytes": 524288,
+      "terminalDrainBytes": 262144,
+      "terminalDefaultRows": 24,
+      "terminalDefaultCols": 80
+    },
+    "toolchain": {
+      "probeOutputBytes": 16384,
+      "probeReadChunkBytes": 4096,
+      "executionPollIntervalMs": 10
+    },
+    "language": {
+      "jsonrpcHeaderBytes": 16384,
+      "jsonrpcFrameBytes": 8388608
+    },
+    "kernel": {
+      "busyTimeoutMs": 5000,
+      "maximumTransactionIdBytes": 128,
+      "maximumWorkspaceIdBytes": 256,
+      "maximumDocumentIdBytes": 4096,
+      "maximumInsertedTextBytes": 1048576,
+      "maximumBufferBytes": 8388608
+    },
+    "ui": {
+      "quickOpenResults": 16,
+      "agentPollIntervalMs": 30
+    },
+    "modelDefaults": {
+      "endpointBase": "https://api.deepseek.com/v1",
+      "defaultModel": "deepseek-flash",
+      "candidates": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "contextTokens": 1000000,
+      "outputTokens": 32768,
+      "maxConcurrency": 4
+    },
+    "paths": {
+      "workbenchDirectory": null
+    }
+  },
+  "codingAgent": {
+    "sessions": {
+      "maximumRecoveryEvents": 10000,
+      "eventPageSize": 256,
+      "maximumEffectReceipts": 4096,
+      "maximumHotEvents": 256,
+      "maximumEventBytes": 1048576,
+      "defaultDirectory": "sessions"
+    },
+    "orchestration": {
+      "reserveOutputTokens": 16384,
+      "keepRecentTokens": 20000,
+      "summaryTokenBudget": 4096
+    },
+    "operations": {
+      "maximumSnapshots": 128,
+      "maximumToolResultBytes": 262144,
+      "maximumPermissionGrants": 64,
+      "maximumToolInFlight": 8,
+      "maximumToolReceiptEntries": 128,
+      "maximumToolArgumentBytes": 262144
+    },
+    "terminal": {
+      "maximumResultBytes": 262144
+    },
+    "provider": {
+      "defaultRetryAfterMs": 1000,
+      "mcpToolResultBytes": 65536,
+      "providerConfigBytes": 65536,
+      "maxContextTokens": 65536,
+      "maxBufferedOutputBytes": 262144,
+      "maxToolArgumentBytes": 65536,
+      "maxBufferedToolBytes": 262144,
+      "maxPendingToolCalls": 16,
+      "maxToolCalls": 64,
+      "maxToolSchemaBytes": 262144
+    },
+    "protocol": {
+      "maximumMessageBytes": 1048576,
+      "maximumProposalResources": 64,
+      "maximumProposalEdits": 500,
+      "maximumReplacementUtf16Units": 200000,
+      "maximumSessionIdUtf16Units": 256,
+      "maximumResourceIdUtf16Units": 4096
+    }
+  }
+}

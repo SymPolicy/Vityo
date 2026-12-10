@@ -15,6 +15,8 @@ use rmcp::{
 };
 use tokio_util::sync::CancellationToken;
 
+use vityo_runtime_config::runtime_config;
+
 use crate::{
     contracts::JsonObject,
     tools::{ToolAdapter, ToolCatalog, ToolDescriptor, ToolRisk, ToolSourceKind},
@@ -315,7 +317,7 @@ impl McpToolSource {
                 trusted.path_argument,
                 trusted.network_host_argument,
                 trusted.secret_arguments,
-                64 * 1024,
+                runtime_config().coding_agent.provider.mcp_tool_result_bytes,
             )
             .map_err(|_| McpFailure {
                 code: McpFailureCode::SchemaInvalid,

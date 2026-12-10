@@ -141,9 +141,8 @@ REQUIRED_DOC_REFERENCES = {
         "scripts/repo-hygiene-gate.py",
         "python3 scripts/vityo.py deliver",
     ),
-        "scripts/repo-hygiene-gate.py",
+    Path("docs/assets/workflow/DOCS-GATE.md"): (
         "scripts/docs-gate.sh",
-        "python3 scripts/vityo.py deliver",
     ),
 }
 

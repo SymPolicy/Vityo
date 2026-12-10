@@ -21,6 +21,7 @@ use async_openai::{
 use futures::{StreamExt, stream};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use secrecy::{ExposeSecret, SecretString};
+use vityo_runtime_config::runtime_config;
 
 use crate::cancellation::AgentCancellationToken;
 
@@ -711,7 +712,12 @@ fn map_openai_error(error: OpenAIError) -> ProviderFailure {
                 true,
                 ModelEffectState::None,
             )
-            .with_retry_after(Duration::from_secs(1)),
+            .with_retry_after(Duration::from_millis(
+                runtime_config()
+                    .coding_agent
+                    .provider
+                    .default_retry_after_ms,
+            )),
             400 | 404 | 422 => ProviderFailure::new(
                 ProviderFailureKind::InvalidRequest,
                 "provider rejected the request",
@@ -944,7 +950,10 @@ mod tests {
 
         let (endpoint, _received, server) = fixture(
             503,
-            format!("{{\"error\":\"{} secret prompt\"}}", SYNTHETIC_TOKEN.as_str()),
+            format!(
+                "{{\"error\":\"{} secret prompt\"}}",
+                SYNTHETIC_TOKEN.as_str()
+            ),
             None,
         );
         let provider = OpenAiCompatibleProvider::new_for_loopback_fixture(

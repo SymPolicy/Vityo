@@ -1,6 +1,6 @@
 # Vityo Delivered Design Baseline
 
-**Purpose:** Consolidate completed implementation outcomes into stable design facts consumed by Vityo's IDE and companion-runtime delivery tracks.
+**Purpose:** Consolidate completed implementation outcomes into stable design facts for the Vityo IDE and Coding Agent.
 
 **Last updated:** 2026-07-30
 
@@ -11,8 +11,7 @@
 This document records work that has already been closed at the design, adapter-surface, code-anchor, or test-anchor level.
 
 It is not a fresh validation report. It preserves the delivered architecture baseline so active
-gaps stay in [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md) while Better Plan files
-carry only requirements, architecture, validation, and workflow state.
+gaps stay in [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md).
 
 Evidence levels:
 
@@ -253,5 +252,3 @@ The following local plan documents were retired after their completed content wa
 | `docs/plan/Vityo-Runtime-Layer-Stack.md` | Runtime design docs, vertical-flow architecture views, and this baseline. |
 | `docs/plan/Vityo-Vertical-Lines.md` | Runtime design docs, vertical-flow architecture views, and this baseline. |
 | `docs/plan/Vityo-Toolchain-Backend-Handoff-Plan.md` | Toolchain backend baseline in this document and the gap register. |
-| `docs/plan/Styio-Ecosystem-Delivery-Master-Plan.md` | Upstream canonical plan remains outside this repo; this repo keeps only delivered baseline and gaps. |
-| `docs/plan/Styio-Ecosystem-File-Governance-Alignment-Plan.md` | Documentation policy and docs/delivery runbook now own repo-local governance boundaries. |

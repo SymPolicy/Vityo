@@ -9,7 +9,23 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 
 use vityo_agent_host::{AcpRuntime, AgentHost};
 use vityo_kernel::BoundedEventJournal;
+use vityo_runtime_config::{RuntimeConfig, runtime_config};
 use vityo_workspace::WorkspaceActor;
+
+#[derive(Debug)]
+enum RegistryLimits {
+    Fixed(usize, usize),
+    Runtime(fn(&RuntimeConfig) -> (usize, usize)),
+}
+
+impl RegistryLimits {
+    fn current(&self) -> (usize, usize) {
+        match self {
+            Self::Fixed(active, bytes) => (*active, *bytes),
+            Self::Runtime(select) => select(&runtime_config()),
+        }
+    }
+}
 
 pub struct ServiceRuntime {
     pub workspace: WorkspaceActor,
@@ -28,11 +44,31 @@ impl Default for ServiceRuntime {
             workspace: WorkspaceActor::default(),
             agent_host: AgentHost::default(),
             acp_agents: AcpRuntime::default(),
-            events: BoundedEventJournal::new(4096),
-            jobs: ManagedJobRegistry::new(128, 1024 * 1024),
-            ptys: ManagedPtyRegistry::new(128, 1024 * 1024),
-            tasks: ManagedTaskRegistry::new(128, 1024 * 1024),
-            protocol_processes: ManagedByteProcessRegistry::new(64, 8 * 1024 * 1024),
+            events: BoundedEventJournal::configured(),
+            jobs: ManagedJobRegistry::configured(|c| {
+                (
+                    c.ide.runtime.maximum_jobs,
+                    c.ide.runtime.maximum_job_output_bytes,
+                )
+            }),
+            ptys: ManagedPtyRegistry::configured(|c| {
+                (
+                    c.ide.runtime.maximum_pty_sessions,
+                    c.ide.runtime.maximum_pty_output_bytes,
+                )
+            }),
+            tasks: ManagedTaskRegistry::configured(|c| {
+                (
+                    c.ide.runtime.maximum_tasks,
+                    c.ide.runtime.maximum_task_output_bytes,
+                )
+            }),
+            protocol_processes: ManagedByteProcessRegistry::configured(|c| {
+                (
+                    c.ide.runtime.maximum_protocol_processes,
+                    c.ide.runtime.maximum_protocol_process_buffered_bytes,
+                )
+            }),
         }
     }
 }
@@ -53,6 +89,7 @@ pub enum JobState {
 
 #[derive(Debug)]
 pub struct ManagedJob {
+    maximum_output_bytes: usize,
     pub kind: JobKind,
     pub state: JobState,
     output: VecDeque<u8>,
@@ -60,21 +97,32 @@ pub struct ManagedJob {
 
 #[derive(Debug)]
 pub struct ManagedJobRegistry {
-    maximum_active_jobs: usize,
-    maximum_output_bytes: usize,
+    limits: RegistryLimits,
     jobs: HashMap<String, ManagedJob>,
 }
 
 impl ManagedJobRegistry {
     pub fn new(maximum_active_jobs: usize, maximum_output_bytes: usize) -> Self {
-        Self {
+        Self::with_limits(RegistryLimits::Fixed(
             maximum_active_jobs,
             maximum_output_bytes,
+        ))
+    }
+
+    pub fn configured(select: fn(&RuntimeConfig) -> (usize, usize)) -> Self {
+        Self::with_limits(RegistryLimits::Runtime(select))
+    }
+
+    fn with_limits(limits: RegistryLimits) -> Self {
+        Self {
+            limits,
             jobs: HashMap::new(),
         }
     }
 
     pub fn start(&mut self, id: String, kind: JobKind) -> Result<(), JobError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let (maximum_active, maximum_output_bytes) = self.limits.current();
         if id.is_empty() || self.jobs.contains_key(&id) {
             return Err(JobError::InvalidIdentity);
         }
@@ -83,13 +131,14 @@ impl ManagedJobRegistry {
             .values()
             .filter(|job| job.state == JobState::Running)
             .count();
-        if active >= self.maximum_active_jobs {
+        if active >= maximum_active {
             return Err(JobError::CapacityExceeded);
         }
         self.jobs.insert(
             id,
             ManagedJob {
                 kind,
+                maximum_output_bytes,
                 state: JobState::Running,
                 output: VecDeque::new(),
             },
@@ -103,7 +152,7 @@ impl ManagedJobRegistry {
             return Err(JobError::NotRunning);
         }
         for byte in bytes {
-            if job.output.len() == self.maximum_output_bytes {
+            if job.output.len() == job.maximum_output_bytes {
                 job.output.pop_front();
             }
             job.output.push_back(*byte);
@@ -143,8 +192,7 @@ pub struct PtyLaunch {
 }
 
 pub struct ManagedPtyRegistry {
-    maximum_active_sessions: usize,
-    maximum_output_bytes: usize,
+    limits: RegistryLimits,
     next_stream_id: u32,
     sessions: HashMap<u32, ManagedPtySession>,
     streams_by_id: HashMap<String, u32>,
@@ -182,9 +230,19 @@ impl ManagedPtyRegistry {
     pub fn new(maximum_active_sessions: usize, maximum_output_bytes: usize) -> Self {
         assert!(maximum_active_sessions > 0);
         assert!(maximum_output_bytes > 0);
-        Self {
+        Self::with_limits(RegistryLimits::Fixed(
             maximum_active_sessions,
             maximum_output_bytes,
+        ))
+    }
+
+    pub fn configured(select: fn(&RuntimeConfig) -> (usize, usize)) -> Self {
+        Self::with_limits(RegistryLimits::Runtime(select))
+    }
+
+    fn with_limits(limits: RegistryLimits) -> Self {
+        Self {
+            limits,
             next_stream_id: 1,
             sessions: HashMap::new(),
             streams_by_id: HashMap::new(),
@@ -192,15 +250,18 @@ impl ManagedPtyRegistry {
     }
 
     pub fn start(&mut self, launch: PtyLaunch) -> Result<u32, PtyRuntimeError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let (maximum_active, maximum_output_bytes) = self.limits.current();
+        let settings = runtime_config();
         self.reap_exited();
         if launch.id.is_empty()
             || launch.executable.is_empty()
-            || launch.arguments.len() > 256
+            || launch.arguments.len() > settings.ide.runtime.maximum_process_arguments
             || self.streams_by_id.contains_key(&launch.id)
         {
             return Err(PtyRuntimeError::InvalidRequest);
         }
-        if self.sessions.len() >= self.maximum_active_sessions {
+        if self.sessions.len() >= maximum_active {
             return Err(PtyRuntimeError::CapacityExceeded);
         }
         let pty_system = native_pty_system();
@@ -238,11 +299,11 @@ impl ManagedPtyRegistry {
             .map_err(|_| PtyRuntimeError::StartFailed)?;
         let output = Arc::new(Mutex::new(PtyOutput::default()));
         let reader_output = Arc::clone(&output);
-        let maximum_output_bytes = self.maximum_output_bytes;
+        let chunk_bytes = settings.ide.runtime.io_chunk_bytes;
         std::thread::spawn(move || {
-            let mut buffer = [0_u8; 8192];
+            let mut buffer = vec![0_u8; chunk_bytes];
             loop {
-                match reader.read(&mut buffer) {
+                match reader.read(buffer.as_mut_slice()) {
                     Ok(0) => break,
                     Ok(read) => {
                         let Ok(mut output) = reader_output.lock() else {
@@ -330,7 +391,9 @@ impl ManagedPtyRegistry {
             .output
             .lock()
             .map_err(|_| PtyRuntimeError::OutputUnavailable)?;
-        let accepted = credit.min(output.bytes.len()).min(256 * 1024);
+        let accepted = credit
+            .min(output.bytes.len())
+            .min(runtime_config().ide.runtime.maximum_stream_drain_bytes);
         let payload = output.bytes.drain(..accepted).collect();
         let truncated = std::mem::take(&mut output.truncated);
         let closed = output.closed && output.bytes.is_empty() && session.exit_code.is_some();
@@ -445,7 +508,7 @@ impl ManagedPtyRegistry {
 
 fn is_safe_environment_key(key: &str) -> bool {
     !key.is_empty()
-        && key.len() <= 128
+        && key.len() <= runtime_config().ide.runtime.maximum_environment_key_bytes
         && key
             .bytes()
             .all(|byte| byte == b'_' || byte.is_ascii_alphanumeric())
@@ -476,8 +539,7 @@ pub struct TaskLaunch {
 }
 
 pub struct ManagedTaskRegistry {
-    maximum_active_tasks: usize,
-    maximum_output_bytes: usize,
+    limits: RegistryLimits,
     tasks: HashMap<String, ManagedTask>,
 }
 
@@ -520,17 +582,30 @@ impl ManagedTaskRegistry {
     pub fn new(maximum_active_tasks: usize, maximum_output_bytes: usize) -> Self {
         assert!(maximum_active_tasks > 0);
         assert!(maximum_output_bytes > 0);
-        Self {
+        Self::with_limits(RegistryLimits::Fixed(
             maximum_active_tasks,
             maximum_output_bytes,
+        ))
+    }
+
+    pub fn configured(select: fn(&RuntimeConfig) -> (usize, usize)) -> Self {
+        Self::with_limits(RegistryLimits::Runtime(select))
+    }
+
+    fn with_limits(limits: RegistryLimits) -> Self {
+        Self {
+            limits,
             tasks: HashMap::new(),
         }
     }
 
     pub fn start(&mut self, launch: TaskLaunch) -> Result<u32, TaskRuntimeError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let (maximum_active, maximum_output_bytes) = self.limits.current();
+        let settings = runtime_config();
         if launch.id.is_empty()
-            || launch.id.len() > 256
-            || launch.arguments.len() > 256
+            || launch.id.len() > settings.ide.runtime.maximum_identifier_bytes
+            || launch.arguments.len() > settings.ide.runtime.maximum_process_arguments
             || launch.timeout.is_some_and(|timeout| timeout.is_zero())
             || self.tasks.contains_key(&launch.id)
             || !launch.executable.is_absolute()
@@ -541,7 +616,7 @@ impl ManagedTaskRegistry {
         {
             return Err(TaskRuntimeError::InvalidRequest);
         }
-        if self.tasks.values().filter(|task| task.running()).count() >= self.maximum_active_tasks {
+        if self.tasks.values().filter(|task| task.running()).count() >= maximum_active {
             return Err(TaskRuntimeError::CapacityExceeded);
         }
         let executable = launch
@@ -598,11 +673,11 @@ impl ManagedTaskRegistry {
         let stderr_complete = Arc::new(AtomicBool::new(false));
         let stdout_completion = Arc::clone(&stdout_complete);
         let stderr_completion = Arc::clone(&stderr_complete);
-        let maximum_output_bytes = self.maximum_output_bytes;
+        let chunk_bytes = settings.ide.runtime.io_chunk_bytes;
         std::thread::spawn(move || {
-            let mut buffer = [0_u8; 8192];
+            let mut buffer = vec![0_u8; chunk_bytes];
             loop {
-                match stdout.read(&mut buffer) {
+                match stdout.read(buffer.as_mut_slice()) {
                     Ok(0) => break,
                     Ok(read) => {
                         let Ok(mut output) = stdout_output.lock() else {
@@ -620,10 +695,11 @@ impl ManagedTaskRegistry {
             }
             stdout_completion.store(true, Ordering::Release);
         });
+        let chunk_bytes = settings.ide.runtime.io_chunk_bytes;
         std::thread::spawn(move || {
-            let mut buffer = [0_u8; 8192];
+            let mut buffer = vec![0_u8; chunk_bytes];
             loop {
-                match stderr.read(&mut buffer) {
+                match stderr.read(buffer.as_mut_slice()) {
                     Ok(0) => break,
                     Ok(read) => {
                         let Ok(mut output) = stderr_output.lock() else {
@@ -797,8 +873,7 @@ pub struct ByteProcessLaunch {
 }
 
 pub struct ManagedByteProcessRegistry {
-    maximum_active_processes: usize,
-    maximum_buffered_bytes: usize,
+    limits: RegistryLimits,
     processes: HashMap<String, ManagedByteProcess>,
 }
 
@@ -832,18 +907,31 @@ impl ManagedByteProcessRegistry {
     pub fn new(maximum_active_processes: usize, maximum_buffered_bytes: usize) -> Self {
         assert!(maximum_active_processes > 0);
         assert!(maximum_buffered_bytes > 0);
-        Self {
+        Self::with_limits(RegistryLimits::Fixed(
             maximum_active_processes,
             maximum_buffered_bytes,
+        ))
+    }
+
+    pub fn configured(select: fn(&RuntimeConfig) -> (usize, usize)) -> Self {
+        Self::with_limits(RegistryLimits::Runtime(select))
+    }
+
+    fn with_limits(limits: RegistryLimits) -> Self {
+        Self {
+            limits,
             processes: HashMap::new(),
         }
     }
 
     pub fn start(&mut self, launch: ByteProcessLaunch) -> Result<u32, ByteProcessError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let (maximum_active, maximum_buffered_bytes) = self.limits.current();
+        let settings = runtime_config();
         self.reap_exited();
         if launch.id.is_empty()
-            || launch.id.len() > 256
-            || launch.arguments.len() > 256
+            || launch.id.len() > settings.ide.runtime.maximum_identifier_bytes
+            || launch.arguments.len() > settings.ide.runtime.maximum_process_arguments
             || self.processes.contains_key(&launch.id)
             || !launch.executable.is_absolute()
             || launch
@@ -853,7 +941,7 @@ impl ManagedByteProcessRegistry {
         {
             return Err(ByteProcessError::InvalidRequest);
         }
-        if self.processes.len() >= self.maximum_active_processes {
+        if self.processes.len() >= maximum_active {
             return Err(ByteProcessError::CapacityExceeded);
         }
         let executable = launch
@@ -899,12 +987,24 @@ impl ManagedByteProcessRegistry {
         let output = Arc::new(Mutex::new(ByteProcessOutput::default()));
         let stdout_output = Arc::clone(&output);
         let stderr_output = Arc::clone(&output);
-        let maximum_buffered_bytes = self.maximum_buffered_bytes;
+        let chunk_bytes = settings.ide.runtime.io_chunk_bytes;
         std::thread::spawn(move || {
-            drain_byte_stream(&mut stdout, stdout_output, maximum_buffered_bytes, true);
+            drain_byte_stream(
+                &mut stdout,
+                stdout_output,
+                maximum_buffered_bytes,
+                true,
+                chunk_bytes,
+            );
         });
         std::thread::spawn(move || {
-            drain_byte_stream(&mut stderr, stderr_output, maximum_buffered_bytes, false);
+            drain_byte_stream(
+                &mut stderr,
+                stderr_output,
+                maximum_buffered_bytes,
+                false,
+                chunk_bytes,
+            );
         });
         self.processes.insert(
             launch.id,
@@ -923,7 +1023,9 @@ impl ManagedByteProcessRegistry {
     }
 
     pub fn write(&mut self, id: &str, bytes: &[u8]) -> Result<(), ByteProcessError> {
-        if bytes.is_empty() || bytes.len() > 1024 * 1024 {
+        if bytes.is_empty()
+            || bytes.len() > runtime_config().ide.runtime.maximum_process_write_bytes
+        {
             return Err(ByteProcessError::InvalidRequest);
         }
         let process = self
@@ -960,7 +1062,8 @@ impl ManagedByteProcessRegistry {
             .output
             .lock()
             .map_err(|_| ByteProcessError::PollFailed)?;
-        let maximum_bytes = maximum_bytes.clamp(1, 1024 * 1024);
+        let maximum_bytes =
+            maximum_bytes.clamp(1, runtime_config().ide.runtime.maximum_stream_drain_bytes);
         let stdout_take = maximum_bytes.min(output.stdout.len());
         let stdout = output.stdout.drain(..stdout_take).collect();
         let remaining = maximum_bytes.saturating_sub(stdout_take);
@@ -1017,9 +1120,10 @@ fn drain_byte_stream(
     output: Arc<Mutex<ByteProcessOutput>>,
     maximum_buffered_bytes: usize,
     stdout: bool,
+    chunk_bytes: usize,
 ) {
-    let mut buffer = [0_u8; 8192];
-    while let Ok(read) = reader.read(&mut buffer) {
+    let mut buffer = vec![0_u8; chunk_bytes];
+    while let Ok(read) = reader.read(buffer.as_mut_slice()) {
         if read == 0 {
             break;
         }

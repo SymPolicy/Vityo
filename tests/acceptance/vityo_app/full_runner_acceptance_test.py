@@ -140,17 +140,9 @@ class IdeFullRunnerAcceptanceTest(unittest.TestCase):
             )
             self.assertEqual(list(destination.parent.glob(".*.tmp")), [])
 
-    def test_runner_has_no_hard_coded_better_plan_or_home_path(self) -> None:
+    def test_runner_has_no_hard_coded_sibling_or_home_paths(self) -> None:
         source = QUALITY_SCRIPT.read_text(encoding="utf-8")
-        markers = (
-            'ROOT.parent / "better-plan"',
-            "ROOT.parent / 'better-plan'",
-            'Path.home() / "better-plan"',
-            "Path.home() / 'better-plan'",
-            "/better-plan/scripts/manifest_tool",
-        )
-        for marker in markers:
-            self.assertNotIn(marker, source)
+        self.assertNotRegex(source, r"\bROOT\.parent\s*/|\bPath\.home\(\)")
         self.assertNotRegex(
             source,
             r"[\"']\$HOME[\"']|os\.environ\[\s*[\"']HOME[\"']\s*\]",

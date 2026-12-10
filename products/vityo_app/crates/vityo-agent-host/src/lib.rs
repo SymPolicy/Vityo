@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
+use vityo_runtime_config::runtime_config;
+
 mod acp;
 
 pub use acp::{
@@ -223,6 +225,7 @@ pub enum SessionError {
 }
 
 pub struct SupervisedAgentRegistry {
+    configured: bool,
     maximum_sessions: usize,
     maximum_buffered_bytes: usize,
     maximum_message_bytes: usize,
@@ -239,6 +242,7 @@ impl Drop for SupervisedAgentRegistry {
 }
 
 struct SupervisedAgentProcess {
+    maximum_message_bytes: usize,
     child: Child,
     #[cfg(not(windows))]
     process_group_id: Option<u32>,
@@ -256,8 +260,20 @@ struct AgentOutputBuffer {
     message_too_large: bool,
 }
 
+impl AgentOutputBuffer {
+    fn drain_batch(&mut self, requested_messages: usize, batch_messages: usize) -> Vec<Vec<u8>> {
+        let take = requested_messages
+            .clamp(1, batch_messages)
+            .min(self.messages.len());
+        let messages = self.messages.drain(..take).collect::<Vec<_>>();
+        self.buffered_bytes -= messages.iter().map(Vec::len).sum::<usize>();
+        messages
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentProcessLaunch {
+    pub runtime_config_path: Option<PathBuf>,
     pub agent_id: String,
     pub executable: PathBuf,
     pub arguments: Vec<String>,
@@ -309,11 +325,16 @@ impl SupervisedAgentRegistry {
         assert!(maximum_buffered_bytes > 0);
         assert!(maximum_message_bytes > 0);
         Self {
+            configured: false,
             maximum_sessions,
             maximum_buffered_bytes,
             maximum_message_bytes,
             sessions: HashMap::new(),
         }
+    }
+
+    pub(crate) fn use_runtime_limits(&mut self) {
+        self.configured = true;
     }
 
     pub fn start(&mut self, launch: AgentProcessLaunch) -> Result<(), AgentProcessError> {
@@ -335,7 +356,22 @@ impl SupervisedAgentRegistry {
             .working_directory
             .canonicalize()
             .map_err(|_| AgentProcessError::InvalidLaunch)?;
-        if self.sessions.len() >= self.maximum_sessions {
+        let (sessions, maximum_buffered_bytes, maximum_message_bytes) = if self.configured {
+            let settings = runtime_config();
+            let host = &settings.ide.agent_host;
+            (
+                host.maximum_processes,
+                host.maximum_buffered_bytes,
+                host.maximum_message_bytes,
+            )
+        } else {
+            (
+                self.maximum_sessions,
+                self.maximum_buffered_bytes,
+                self.maximum_message_bytes,
+            )
+        };
+        if self.sessions.len() >= sessions {
             return Err(AgentProcessError::CapacityExceeded);
         }
         let mut command = Command::new(executable);
@@ -346,6 +382,12 @@ impl SupervisedAgentRegistry {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(path) = &launch.runtime_config_path {
+            if !path.is_absolute() {
+                return Err(AgentProcessError::InvalidLaunch);
+            }
+            command.env("VITYO_RUNTIME_CONFIG", path);
+        }
         for (name, value) in inherited_agent_environment() {
             command.env(name, value);
         }
@@ -368,8 +410,6 @@ impl SupervisedAgentRegistry {
         let stderr = child.stderr.take().ok_or(AgentProcessError::StartFailed)?;
         let output = Arc::new(Mutex::new(AgentOutputBuffer::default()));
         let reader_output = Arc::clone(&output);
-        let maximum_message_bytes = self.maximum_message_bytes;
-        let maximum_buffered_bytes = self.maximum_buffered_bytes;
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             loop {
@@ -421,6 +461,7 @@ impl SupervisedAgentRegistry {
         self.sessions.insert(
             launch.agent_id,
             SupervisedAgentProcess {
+                maximum_message_bytes,
                 child,
                 #[cfg(not(windows))]
                 process_group_id,
@@ -434,16 +475,16 @@ impl SupervisedAgentRegistry {
     }
 
     pub fn send(&mut self, agent_id: &str, message: &[u8]) -> Result<(), AgentProcessError> {
-        if message.is_empty()
-            || message.len() > self.maximum_message_bytes
-            || message.contains(&b'\n')
-        {
+        if message.is_empty() || message.contains(&b'\n') {
             return Err(AgentProcessError::InvalidMessage);
         }
         let process = self
             .sessions
             .get_mut(agent_id)
             .ok_or(AgentProcessError::UnknownAgent)?;
+        if message.len() > process.maximum_message_bytes {
+            return Err(AgentProcessError::InvalidMessage);
+        }
         process
             .stdin
             .write_all(message)
@@ -470,11 +511,10 @@ impl SupervisedAgentRegistry {
             .output
             .lock()
             .map_err(|_| AgentProcessError::PollFailed)?;
-        let take = maximum_messages.clamp(1, 128).min(output.messages.len());
-        let messages = output.messages.drain(..take).collect::<Vec<_>>();
-        output.buffered_bytes = output
-            .buffered_bytes
-            .saturating_sub(messages.iter().map(Vec::len).sum());
+        let messages = output.drain_batch(
+            maximum_messages,
+            runtime_config().ide.agent_host.poll_batch_messages,
+        );
         Ok(AgentPollResult {
             messages,
             exit_code,
@@ -613,6 +653,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn poll_batch_limits_message_count_regardless_of_payload_size() {
+        let messages = [b"short".to_vec(), vec![b'x'; 200], b"last".to_vec()];
+        let mut output = AgentOutputBuffer {
+            buffered_bytes: messages.iter().map(Vec::len).sum(),
+            messages: messages.clone().into(),
+            ..Default::default()
+        };
+
+        assert_eq!(output.drain_batch(8, 2), messages[..2]);
+        assert_eq!(output.buffered_bytes, messages[2].len());
+        assert_eq!(output.drain_batch(8, 2), messages[2..]);
+        assert_eq!(output.buffered_bytes, 0);
+        assert!(output.drain_batch(8, 2).is_empty());
+    }
+
+    #[test]
     fn revocation_prevents_next_effect() {
         let mut host = AgentHost::default();
         host.grant(
@@ -668,6 +724,7 @@ mod tests {
         let mut registry = SupervisedAgentRegistry::new(2, 4096, 1024);
         registry
             .start(AgentProcessLaunch {
+                runtime_config_path: None,
                 agent_id: "fixture".into(),
                 executable: PathBuf::from("/bin/sh"),
                 arguments: vec![

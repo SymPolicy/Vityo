@@ -15,19 +15,17 @@
 
 The stable improvement ordering derived from mainstream open-source implementations lives in
 [Vityo-Mainstream-Open-Source-Improvement-Plan.md](./Vityo-Mainstream-Open-Source-Improvement-Plan.md).
-It defines product priorities and acceptance boundaries, while executable state remains exclusively
-in `docs/plan/`.
+It defines product priorities and acceptance boundaries.
 
 ## Planning Boundary
 
-`docs/design/` owns current product and architecture facts. `docs/plan/` owns Better Plan workflow
-state and contains exactly two delivery tracks for one Vityo product: the IDE and its first-party
-companion Coding Agent runtime.
+`docs/design/` owns current product and architecture facts. `docs/plan/` documents verification
+and implementation guidance.
 
 Use:
 
 1. [Vityo-Delivered-Design-Baseline.md](./Vityo-Delivered-Design-Baseline.md) for completed design baseline.
 2. [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md) for unfinished implementation and integration gaps.
 3. [Product requirements](./Vityo-Product-Spec.md) for maintained IDE and companion-runtime requirements.
-4. [Execution runbook](../plan/EXECUTION-RUNBOOK.md) for work sequencing and external task records.
+4. [Execution runbook](../plan/EXECUTION-RUNBOOK.md) for implementation and verification guidance.
 5. [Vityo-Layer-Directory-Outline.md](./Vityo-Layer-Directory-Outline.md) for current architecture-layer directory ownership.

@@ -34,6 +34,7 @@ use vityo_core::{
 };
 use vityo_editor::{CodeEditor, EditorEvent, EditorTab};
 use vityo_flow::{FlowBoard, FlowBoardEvent, RunStrip, RunStripEvent};
+use vityo_runtime_config::runtime_config;
 use vityo_theme::{FONT_MONO, FONT_SANS, RADIUS_MD, ThemeMode, VityoTheme};
 use vityo_ui::{
     Button, ButtonVariant, Divider, EffortClick, EffortSlider, Icon, IconName, SectionHeader,
@@ -891,6 +892,7 @@ impl Workbench {
     }
 
     fn start_execution(&mut self, kind: ExecutionKind, cx: &mut Context<Self>) {
+        let settings = runtime_config();
         if self.execution_cancel.is_some() {
             self.push_output_line("已有执行正在进行");
             cx.notify();
@@ -948,7 +950,9 @@ impl Workbench {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
-                    .timer(Duration::from_millis(30))
+                    .timer(Duration::from_millis(
+                        settings.ide.ui.agent_poll_interval_ms,
+                    ))
                     .await;
                 let mut done = None;
                 while let Ok(event) = receiver.try_recv() {
@@ -1543,7 +1547,8 @@ impl Workbench {
         if query != self.quick_query {
             self.quick_query = query.clone();
             let files = self.filtered_quick_files(&query, 12);
-            self.quick_items = filter_palette(&query, files, 16);
+            self.quick_items =
+                filter_palette(&query, files, runtime_config().ide.ui.quick_open_results);
             self.quick_selected = 0;
         }
     }
@@ -1562,7 +1567,8 @@ impl Workbench {
         let query = self.quick_input.read(cx).text().to_owned();
         self.quick_query = query.clone();
         let files = self.filtered_quick_files(&query, 12);
-        self.quick_items = filter_palette(&query, files, 16);
+        self.quick_items =
+            filter_palette(&query, files, runtime_config().ide.ui.quick_open_results);
         self.quick_selected = 0;
     }
 

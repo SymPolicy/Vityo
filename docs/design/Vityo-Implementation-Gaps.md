@@ -1,6 +1,6 @@
 # Vityo Implementation Gaps
 
-**Purpose:** Track current implementation and integration facts that ground the two delivery tracks for one Vityo product without duplicating their workflow state.
+**Purpose:** Track implementation and integration gaps in the Vityo IDE and Coding Agent.
 
 **Last updated:** 2026-10-12
 
@@ -12,9 +12,7 @@
 
 ## 1. Scope
 
-This document is the owner register for current gaps. Transient Better Plan workflow state and
-execution ordering stay outside the repository; maintained engineering requirements and commands
-remain in product documents and the test catalog.
+See the product documents and [test catalog](../assets/workflow/TEST-CATALOG.md) for requirements and verification guidance.
 
 Completed or accepted design baselines live in [Vityo-Delivered-Design-Baseline.md](./Vityo-Delivered-Design-Baseline.md). This document only records missing implementation, missing integration, unresolved upstream contracts, missing validation, or unsettled design decisions.
 
@@ -40,8 +38,8 @@ Status values:
 
 | Gap | Status | Owner | Required closure |
 |---|---|---|---|
-| Accepted task-resource source produces editor syntax errors | Repaired; scoped integration verified | Styio, coordinated with Vityo | The coordinator accepted the U3 CLI/LSP correction. The independent Vityo document selection now passes good/error/repaired and stale-revision assertions through the production daemon path. Historical failure evidence remains under `build/task-resource-repair/`; current targeted evidence is `build/task-resource-review/document-controller.json`. The complete host matrix remains separate. |
-| Complete production task-resource matrix | Scoped engineering evidence accepted | Vityo independent Reviewer + coordinator join | Coordinator accepted registered integration `d5deb633e4fe8f39e9bad2a56c7ea1de`: all 35 required real cases and four boundaries, process exit 0. The independent closing review reconciles local regression, explicit skips and subsequent input changes in [HANDOFF](../plans/task-resource-delivery/HANDOFF.md). This does not establish other-platform, release or live acceptance; joint delivery remains coordinator-owned. |
+| Task-resource editor diagnostics | Validation needed | Vityo | Verify valid, erroneous, and repaired source through the Styio language service, including rejection of stale diagnostics after a document revision changes. |
+| Production task-resource matrix | Validation needed | Vityo | Use the checked-in [case inventory](../../toolchain/vityo-product-cases.json) for expected scenarios and verify them through the current product path. A case declaration is not execution evidence. |
 
 ## 1.2 Closed Since The Previous Register Update
 
@@ -157,13 +155,10 @@ workspace-transaction enforcement.
 |---|---|---|---|
 | M6 IDE hardening | Validation needed | Vityo | Product-level full UI, contract, sample matrix, and workflow gates. |
 | Runtime event product completeness | Partially implemented | Vityo | `StyioServiceRuntimeSession` emits lifecycle events and metadata-only `StyioServiceRuntimeStatusSnapshot` values that expose provider manifest state plus diagnostics/completion/hover/semantic-token capability states and counts without raw language payloads. Interaction now has `LanguageServiceStatusSurface` to project those snapshots into UI-consumable status models without rendering ownership. `AppBootstrap`, `ShellRuntimeModel`, and `EditorSurface` now carry and render that status in the real editor language pane, with a widget-test anchor for the status card surface. Remaining closure: validate the full app flow against a real asynchronous StyioService update on every supported platform. |
-| Two-track Better Plan documentation routing | Resolved | Vityo | `docs/plan/` is the canonical workflow root and contains an IDE delivery track plus a first-party companion-runtime delivery track for one Vityo product. Current owner facts stay in design, contract, ADR, review, and validation documents; the current Better Plan tool validates the root manifest, both state files, and requirement labels. |
 
 ## 9. Plan and Owner Routing Rule
 
-Do not create a third delivery track or duplicate workflow state in owner documents. Route work by
-delivery track and keep shared protocol changes inside both consuming IDE and Coding Agent
-lifecycles.
+Verify shared protocol changes in both the IDE and Coding Agent.
 
 Use these destinations:
 
@@ -171,7 +166,6 @@ Use these destinations:
 |---|---|
 | Stable product/system truth | `docs/design/` |
 | Current implementation or integration fact | `docs/design/Vityo-Implementation-Gaps.md` |
-| Active IDE and Coding Agent execution state | External task plan; see `docs/plan/EXECUTION-RUNBOOK.md` |
 | Upstream Styio handoff | `docs/external/for-styio/` |
 | Upstream Pafio handoff | `docs/external/for-pafio/` |
 | Repository execution guidance | `docs/plan/EXECUTION-RUNBOOK.md` |

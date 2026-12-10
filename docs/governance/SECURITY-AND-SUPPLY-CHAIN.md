@@ -448,17 +448,10 @@ Every file below participates in the security, permission, audit, or supply-chai
 
 ### 8.2 Downstream Consumers
 
-The following plan nodes, components, and CI surfaces consume this security contract:
-
-1. **Better Plan security-permissions-audit implementation checkpoint**: Implements the behavior defined by this contract. Changes must satisfy invariants listed in sections 2.4–2.10, 5.3, 6.1–6.2.
-2. **Better Plan security-permissions-audit release-evidence checkpoint**: Validates that gates, tests, and documentation satisfy launch readiness.
-3. **Better Plan Windows / Linux / macOS desktop adaptation nodes**: Consume execution sandbox and tool permission boundaries for platform-specific process execution.
-4. **Better Plan module-extension-contributions and module-runtime-staged-update**: Consume module manifest security policies for extension activation and staged update safety.
-5. **Better Plan IDE product hardening**: Consumes protocol permission/change projections and
-   workspace transactions; Agent tool execution hardening belongs to the companion runtime track.
-6. **Better Plan documentation-governance-release-gates**: Validates that governance gates (supply-chain, security baseline, dependency policy) remain wired in CI.
-7. **`.github/workflows/audit.yml` and `.github/workflows/repo-hygiene.yml`**: Wire governance gate scripts into CI execution.
-8. **Release readiness gate (`scripts/release-readiness-gate.py`)**: Validates that all governance gates pass before release.
+Apply the invariants in sections 2.4–2.10, 5.3, and 6.1–6.2 when changing permission handling,
+workspace transactions, platform process execution, or extension activation and updates. Run the
+applicable checks in `.github/workflows/audit.yml`, `.github/workflows/repo-hygiene.yml`, and
+`scripts/release-readiness-gate.py`.
 
 ### 8.3 Invariant Summary
 

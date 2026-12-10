@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use vityo_runtime_config::runtime_config;
 
 use crate::{
     cancellation::AgentCancellationToken,
@@ -328,17 +329,18 @@ impl ReActRuntime {
 /// default; a configured output ceiling can raise it. The hot window is at most
 /// half the context and half the input left after reserving output, capped at
 /// Pi's 20000-token default.
-const RESERVE_OUTPUT_TOKENS: u32 = 16_384;
-const KEEP_RECENT_TOKENS: u32 = 20_000;
-/// Deterministic summary ceiling; also bounded by an eighth of the window.
-const SUMMARY_TOKEN_BUDGET: u32 = 4_096;
 
 /// Output space reserved inside the context window, raised to the configured
 /// output ceiling when it is larger than the proportional default.
 fn context_reserve_tokens(context_tokens: u32, output_token_limit: Option<u32>) -> u32 {
     context_tokens
         .div_ceil(4)
-        .min(RESERVE_OUTPUT_TOKENS)
+        .min(
+            runtime_config()
+                .coding_agent
+                .orchestration
+                .reserve_output_tokens,
+        )
         .max(output_token_limit.unwrap_or(0))
         .min(context_tokens)
 }
@@ -350,12 +352,22 @@ fn keep_recent_tokens(context_tokens: u32, reserve_tokens: u32) -> u32 {
     context_tokens
         .div_ceil(2)
         .min(context_tokens.saturating_sub(reserve_tokens).div_ceil(2))
-        .min(KEEP_RECENT_TOKENS)
+        .min(
+            runtime_config()
+                .coding_agent
+                .orchestration
+                .keep_recent_tokens,
+        )
 }
 
 /// Summary ceiling: an eighth of the context window, never above 4096 tokens.
 fn summary_token_budget(context_tokens: u32) -> usize {
-    (context_tokens / 8).min(SUMMARY_TOKEN_BUDGET) as usize
+    (context_tokens / 8).min(
+        runtime_config()
+            .coding_agent
+            .orchestration
+            .summary_token_budget,
+    ) as usize
 }
 
 fn conversation_for_turns(

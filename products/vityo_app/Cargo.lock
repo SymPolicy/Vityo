@@ -5919,6 +5919,7 @@ version = "0.2.0"
 dependencies = [
  "libc",
  "serde_json",
+ "vityo-runtime-config",
  "windows-sys 0.61.2",
 ]
 
@@ -5950,6 +5951,7 @@ dependencies = [
  "vityo-agent-host",
  "vityo-kernel",
  "vityo-runtime",
+ "vityo-runtime-config",
  "vityo-workspace",
 ]
 
@@ -5989,6 +5991,7 @@ name = "vityo-kernel"
 version = "0.2.0"
 dependencies = [
  "rusqlite",
+ "vityo-runtime-config",
 ]
 
 [[package]]
@@ -5999,8 +6002,17 @@ dependencies = [
  "portable-pty",
  "vityo-agent-host",
  "vityo-kernel",
+ "vityo-runtime-config",
  "vityo-workspace",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vityo-runtime-config"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6032,6 +6044,7 @@ dependencies = [
  "vityo-core",
  "vityo-editor",
  "vityo-flow",
+ "vityo-runtime-config",
  "vityo-theme",
  "vityo-ui",
 ]
@@ -6039,6 +6052,9 @@ dependencies = [
 [[package]]
 name = "vityo-workspace"
 version = "0.2.0"
+dependencies = [
+ "vityo-runtime-config",
+]
 
 [[package]]
 name = "vswhom"

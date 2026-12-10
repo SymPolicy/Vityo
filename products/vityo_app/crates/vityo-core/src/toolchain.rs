@@ -11,6 +11,8 @@ use std::{
     time::Instant,
 };
 
+use vityo_runtime_config::runtime_config;
+
 use crate::{CoreError, config::ToolchainPref};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,14 +148,17 @@ pub fn probe_binary(kind: ToolchainKind, candidate_path: &Path) -> Result<String
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
+    let snapshot = runtime_config();
+    let maximum = snapshot.ide.toolchain.probe_output_bytes;
+    let chunk_bytes = snapshot.ide.toolchain.probe_read_chunk_bytes;
     let stdout_reader = child
         .stdout
         .take()
-        .map(|pipe| thread::spawn(move || read_bounded_pipe(pipe)));
+        .map(|pipe| thread::spawn(move || read_bounded_pipe(pipe, maximum, chunk_bytes)));
     let stderr_reader = child
         .stderr
         .take()
-        .map(|pipe| thread::spawn(move || read_bounded_pipe(pipe)));
+        .map(|pipe| thread::spawn(move || read_bounded_pipe(pipe, maximum, chunk_bytes)));
     let status = child.wait()?;
     let stdout = stdout_reader
         .and_then(|reader| reader.join().ok())
@@ -181,15 +186,14 @@ pub fn probe_binary(kind: ToolchainKind, candidate_path: &Path) -> Result<String
     }
 }
 
-fn read_bounded_pipe(mut pipe: impl Read) -> String {
-    const MAX: usize = 16 * 1024;
-    let mut retained = Vec::with_capacity(1024);
-    let mut chunk = [0_u8; 4096];
+fn read_bounded_pipe(mut pipe: impl Read, maximum: usize, chunk_bytes: usize) -> String {
+    let mut retained = Vec::with_capacity(maximum.min(1024));
+    let mut chunk = vec![0_u8; chunk_bytes];
     loop {
-        match pipe.read(&mut chunk) {
+        match pipe.read(chunk.as_mut_slice()) {
             Ok(0) | Err(_) => break,
             Ok(read) => {
-                let remaining = MAX.saturating_sub(retained.len());
+                let remaining = maximum.saturating_sub(retained.len());
                 retained.extend_from_slice(&chunk[..read.min(remaining)]);
             }
         }
@@ -300,6 +304,7 @@ pub fn run_pafio_command(
     cancel_flag: Arc<AtomicBool>,
     on_output: impl Fn(String) + Send + Sync + 'static,
 ) -> ExecutionOutcome {
+    let settings = runtime_config();
     let started = Instant::now();
     tracing::debug!(workspace = %workspace_root.display(), "starting pafio execution");
     let mut command = Command::new(pafio_bin);
@@ -372,7 +377,9 @@ pub fn run_pafio_command(
         }
         match child.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) => thread::sleep(std::time::Duration::from_millis(10)),
+            Ok(None) => thread::sleep(std::time::Duration::from_millis(
+                settings.ide.toolchain.execution_poll_interval_ms,
+            )),
             Err(_) => break,
         }
     }

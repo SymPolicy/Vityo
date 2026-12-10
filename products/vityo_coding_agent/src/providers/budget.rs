@@ -1,5 +1,7 @@
 //! Request and response budget checks for provider boundaries.
 
+use vityo_runtime_config::runtime_config;
+
 use crate::contracts::JsonObject;
 
 use super::types::{
@@ -26,17 +28,18 @@ pub struct UsageBudget {
 
 impl Default for UsageBudget {
     fn default() -> Self {
+        let settings = runtime_config();
         Self {
-            max_context_tokens: 65_536,
+            max_context_tokens: settings.coding_agent.provider.max_context_tokens,
             max_output_tokens: Some(8_192),
             max_total_tokens: Some(73_728),
             max_cost_micros: None,
-            max_buffered_output_bytes: 256 * 1024,
-            max_tool_argument_bytes: 64 * 1024,
-            max_buffered_tool_bytes: 256 * 1024,
-            max_pending_tool_calls: 16,
-            max_tool_calls: 64,
-            max_tool_schema_bytes: 256 * 1024,
+            max_buffered_output_bytes: settings.coding_agent.provider.max_buffered_output_bytes,
+            max_tool_argument_bytes: settings.coding_agent.provider.max_tool_argument_bytes,
+            max_buffered_tool_bytes: settings.coding_agent.provider.max_buffered_tool_bytes,
+            max_pending_tool_calls: settings.coding_agent.provider.max_pending_tool_calls,
+            max_tool_calls: settings.coding_agent.provider.max_tool_calls,
+            max_tool_schema_bytes: settings.coding_agent.provider.max_tool_schema_bytes,
         }
     }
 }

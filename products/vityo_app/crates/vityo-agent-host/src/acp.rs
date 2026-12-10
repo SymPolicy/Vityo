@@ -2,13 +2,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
+use vityo_runtime_config::runtime_config;
 
 use crate::{AgentProcessError, AgentProcessLaunch, SupervisedAgentRegistry};
 
 const ACP_PROTOCOL_VERSION: u64 = 1;
-const MAX_EVENTS_PER_SESSION: usize = 4096;
-const MAX_CLIENT_OPERATIONS_PER_SESSION: usize = 64;
-const MAX_COMPLETED_CLIENT_OPERATIONS: usize = 256;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AcpConnectionSnapshot {
@@ -172,7 +170,14 @@ struct PendingPermission {
 
 impl Default for AcpRuntime {
     fn default() -> Self {
-        Self::new(64, 8 * 1024 * 1024, 1024 * 1024)
+        let config = runtime_config().ide.agent_host.clone();
+        let mut service = Self::new(
+            config.maximum_processes,
+            config.maximum_buffered_bytes,
+            config.maximum_message_bytes,
+        );
+        service.processes.use_runtime_limits();
+        service
     }
 }
 
@@ -203,11 +208,13 @@ impl AcpRuntime {
         allowed_extensions: impl IntoIterator<Item = String>,
         client_capabilities: AcpClientCapabilities,
         maximum_message_bytes: usize,
-        timeout: Duration,
+        timeout: impl Into<Option<Duration>>,
     ) -> Result<AcpConnectionSnapshot, AcpError> {
-        if timeout.is_zero()
+        let timeout = timeout.into();
+        let _operation = vityo_runtime_config::Operation::begin();
+        if timeout.is_some_and(|limit| limit.is_zero())
             || maximum_message_bytes == 0
-            || maximum_message_bytes > 1024 * 1024
+            || maximum_message_bytes > runtime_config().ide.agent_host.maximum_message_bytes
             || self.connections.contains_key(&launch.agent_id)
         {
             return Err(AcpError::InvalidRequest);
@@ -301,8 +308,10 @@ impl AcpRuntime {
         &mut self,
         agent_id: &str,
         workspace_path: &str,
-        timeout: Duration,
+        timeout: impl Into<Option<Duration>>,
     ) -> Result<AcpSessionSnapshot, AcpError> {
+        let timeout = timeout.into();
+        let _operation = vityo_runtime_config::Operation::begin();
         validate_workspace_path(workspace_path)?;
         let result = self.request_and_wait(
             agent_id,
@@ -334,7 +343,7 @@ impl AcpRuntime {
                 remote_session_id,
                 workspace_path: workspace_path.to_owned(),
                 next_sequence: 1,
-                events: VecDeque::with_capacity(MAX_EVENTS_PER_SESSION),
+                events: VecDeque::with_capacity(runtime_config().ide.agent_host.events_per_session),
                 prompt_request_id: None,
                 prompt_result: None,
                 client_operations: VecDeque::new(),
@@ -351,6 +360,7 @@ impl AcpRuntime {
         workspace_path: &str,
         timeout: Duration,
     ) -> Result<AcpSessionSnapshot, AcpError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         validate_workspace_path(workspace_path)?;
         let (agent_id, remote_session_id, expected_workspace_path) = {
             let session = self
@@ -441,7 +451,10 @@ impl AcpRuntime {
     }
 
     pub fn start_prompt(&mut self, session_id: &str, text: &str) -> Result<(), AcpError> {
-        if text.trim().is_empty() || text.len() > 1024 * 1024 {
+        let _operation = vityo_runtime_config::Operation::begin();
+        if text.trim().is_empty()
+            || text.len() > runtime_config().ide.agent_host.maximum_prompt_bytes
+        {
             return Err(AcpError::MessageTooLarge);
         }
         let (agent_id, remote_session_id, generation) = {
@@ -492,6 +505,7 @@ impl AcpRuntime {
         session_id: &str,
         after_sequence: u64,
     ) -> Result<AcpPollResult, AcpError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let agent_id = self
             .sessions
             .get(session_id)
@@ -500,7 +514,10 @@ impl AcpRuntime {
             .clone();
         let poll = self
             .processes
-            .poll(&agent_id, 128)
+            .poll(
+                &agent_id,
+                runtime_config().ide.agent_host.poll_batch_messages,
+            )
             .map_err(map_process_error)?;
         if poll.message_too_large {
             return Err(AcpError::MessageTooLarge);
@@ -561,10 +578,12 @@ impl AcpRuntime {
         operation_id: &str,
         response: Value,
     ) -> Result<(), AcpError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
         if serde_json::to_vec(&response)
             .map_err(|_| AcpError::MalformedMessage)?
             .len()
-            > 1024 * 1024
+            > settings.ide.agent_host.maximum_message_bytes
         {
             return Err(AcpError::MessageTooLarge);
         }
@@ -641,7 +660,9 @@ impl AcpRuntime {
         session
             .completed_client_operation_order
             .push_back(operation_id.to_owned());
-        while session.completed_client_operation_order.len() > MAX_COMPLETED_CLIENT_OPERATIONS {
+        while session.completed_client_operation_order.len()
+            > settings.ide.agent_host.completed_client_operations
+        {
             if let Some(expired) = session.completed_client_operation_order.pop_front() {
                 session.completed_client_operations.remove(&expired);
             }
@@ -772,9 +793,12 @@ impl AcpRuntime {
         agent_id: &str,
         method: &str,
         params: Value,
-        timeout: Duration,
+        timeout: impl Into<Option<Duration>>,
     ) -> Result<Value, AcpError> {
-        if timeout.is_zero() {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
+        let timeout = timeout.into();
+        if timeout.is_some_and(|limit| limit.is_zero()) {
             return Err(AcpError::TimedOut);
         }
         let request_id = self.allocate_request_id(agent_id)?;
@@ -787,11 +811,11 @@ impl AcpRuntime {
                 "params": params
             }),
         )?;
-        let deadline = Instant::now() + timeout;
+        let started = Instant::now();
         loop {
             let poll = self
                 .processes
-                .poll(agent_id, 128)
+                .poll(agent_id, settings.ide.agent_host.poll_batch_messages)
                 .map_err(map_process_error)?;
             if poll.message_too_large {
                 return Err(AcpError::MessageTooLarge);
@@ -808,7 +832,7 @@ impl AcpRuntime {
                 if message.len() > maximum_message_bytes {
                     return Err(AcpError::MessageTooLarge);
                 }
-                let value = decode_message(&message)?;
+                let value = decode_message(&message, maximum_message_bytes)?;
                 if value.get("id") == Some(&Value::String(request_id.clone()))
                     && value.get("method").is_none()
                 {
@@ -825,10 +849,12 @@ impl AcpRuntime {
             if poll.exit_code.is_some() {
                 return Err(AcpError::ProcessExited);
             }
-            if Instant::now() >= deadline {
+            if timeout.is_some_and(|limit| started.elapsed() >= limit) {
                 return Err(AcpError::TimedOut);
             }
-            std::thread::sleep(Duration::from_millis(5));
+            std::thread::sleep(Duration::from_millis(
+                settings.ide.agent_host.request_poll_interval_ms,
+            ));
         }
     }
 
@@ -862,7 +888,12 @@ impl AcpRuntime {
     }
 
     fn route_message(&mut self, agent_id: &str, message: &[u8]) -> Result<(), AcpError> {
-        self.route_value(agent_id, decode_message(message)?)
+        let limit = self
+            .connections
+            .get(agent_id)
+            .ok_or(AcpError::UnknownAgent)?
+            .maximum_message_bytes;
+        self.route_value(agent_id, decode_message(message, limit)?)
     }
 
     fn route_value(&mut self, agent_id: &str, value: Value) -> Result<(), AcpError> {
@@ -1012,7 +1043,11 @@ impl AcpRuntime {
                 .sessions
                 .get_mut(&session_id)
                 .ok_or(AcpError::UnknownSession)?;
-            if session.client_operations.len() >= MAX_CLIENT_OPERATIONS_PER_SESSION
+            if session.client_operations.len()
+                >= runtime_config()
+                    .ide
+                    .agent_host
+                    .client_operations_per_session
                 || session
                     .client_operations
                     .iter()
@@ -1142,7 +1177,8 @@ impl AcpRuntime {
             payload,
         };
         session.next_sequence = session.next_sequence.saturating_add(1);
-        if session.events.len() == MAX_EVENTS_PER_SESSION {
+        let limit = runtime_config().ide.agent_host.events_per_session;
+        while session.events.len() >= limit {
             session.events.pop_front();
         }
         session.events.push_back(event);
@@ -1223,8 +1259,8 @@ fn client_operation_is_enabled(
     }
 }
 
-fn decode_message(bytes: &[u8]) -> Result<Value, AcpError> {
-    if bytes.is_empty() || bytes.len() > 1024 * 1024 {
+fn decode_message(bytes: &[u8], limit: usize) -> Result<Value, AcpError> {
+    if bytes.is_empty() || bytes.len() > limit {
         return Err(AcpError::MessageTooLarge);
     }
     let value: Value = serde_json::from_slice(bytes).map_err(|_| AcpError::MalformedMessage)?;
@@ -1267,7 +1303,9 @@ fn optional_bounded_string_object(
 }
 
 fn validate_workspace_path(workspace_path: &str) -> Result<(), AcpError> {
-    if workspace_path.is_empty() || workspace_path.len() > 32 * 1024 {
+    if workspace_path.is_empty()
+        || workspace_path.len() > runtime_config().ide.agent_host.maximum_workspace_path_bytes
+    {
         return Err(AcpError::InvalidRequest);
     }
     Ok(())
@@ -1559,6 +1597,7 @@ mod tests {
         runtime
             .processes
             .start(AgentProcessLaunch {
+                runtime_config_path: None,
                 agent_id: "agent".to_owned(),
                 executable: std::path::PathBuf::from("/bin/sh"),
                 arguments: vec![
@@ -1707,6 +1746,7 @@ mod tests {
         runtime
             .processes
             .start(AgentProcessLaunch {
+                runtime_config_path: None,
                 agent_id: "agent".to_owned(),
                 executable: std::path::PathBuf::from("/bin/sh"),
                 arguments: vec![

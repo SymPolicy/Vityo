@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use vityo_runtime_config::runtime_config;
 
 const CURRENT_SCHEMA_VERSION: i64 = 7;
 
@@ -18,7 +19,7 @@ pub struct EventRecord<T> {
 
 #[derive(Debug)]
 pub struct BoundedEventJournal<T> {
-    capacity: usize,
+    capacity: Option<usize>,
     next_cursor: u64,
     events: VecDeque<EventRecord<T>>,
 }
@@ -27,9 +28,17 @@ impl<T: Clone> BoundedEventJournal<T> {
     pub fn new(capacity: usize) -> Self {
         assert!(capacity > 0, "journal capacity must be positive");
         Self {
-            capacity,
+            capacity: Some(capacity),
             next_cursor: 1,
             events: VecDeque::with_capacity(capacity),
+        }
+    }
+
+    pub fn configured() -> Self {
+        Self {
+            capacity: None,
+            next_cursor: 1,
+            events: VecDeque::new(),
         }
     }
 
@@ -39,7 +48,10 @@ impl<T: Clone> BoundedEventJournal<T> {
             value,
         };
         self.next_cursor += 1;
-        if self.events.len() == self.capacity {
+        let capacity = self
+            .capacity
+            .unwrap_or_else(|| runtime_config().ide.runtime.event_journal_capacity);
+        while self.events.len() >= capacity {
             self.events.pop_front();
         }
         self.events.push_back(record.clone());
@@ -112,7 +124,9 @@ impl DurableStateStore {
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "FULL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
-        connection.busy_timeout(std::time::Duration::from_secs(5))?;
+        connection.busy_timeout(std::time::Duration::from_millis(
+            runtime_config().ide.kernel.busy_timeout_ms,
+        ))?;
 
         let mut store = Self {
             connection,
@@ -295,10 +309,16 @@ impl DurableStateStore {
         expected_workspace_revision: u64,
         recovery_payload: &[u8],
     ) -> Result<(), DurableStateError> {
-        if transaction_id.is_empty() || transaction_id.len() > 128 || recovery_payload.is_empty() {
+        let settings = runtime_config();
+        if transaction_id.is_empty()
+            || transaction_id.len() > settings.ide.kernel.maximum_transaction_id_bytes
+            || recovery_payload.is_empty()
+        {
             return Err(DurableStateError::InvalidFsTransaction);
         }
-        if workspace_id.is_empty() || workspace_id.len() > 256 {
+        if workspace_id.is_empty()
+            || workspace_id.len() > settings.ide.kernel.maximum_workspace_id_bytes
+        {
             return Err(DurableStateError::InvalidWorkspaceId);
         }
         let expected = i64::try_from(expected_workspace_revision)
@@ -368,7 +388,9 @@ impl DurableStateStore {
     }
 
     fn ensure_workspace(&self, workspace_id: &str) -> Result<(), DurableStateError> {
-        if workspace_id.is_empty() || workspace_id.len() > 256 {
+        if workspace_id.is_empty()
+            || workspace_id.len() > runtime_config().ide.kernel.maximum_workspace_id_bytes
+        {
             return Err(DurableStateError::InvalidWorkspaceId);
         }
         self.connection.execute(
@@ -452,11 +474,12 @@ impl DurableStateStore {
         deleted_length: usize,
         inserted_text: &str,
     ) -> Result<DurableDirtyBufferRecord, DurableStateError> {
+        let settings = runtime_config();
         if workspace_id.is_empty()
-            || workspace_id.len() > 256
+            || workspace_id.len() > settings.ide.kernel.maximum_workspace_id_bytes
             || document_id.is_empty()
-            || document_id.len() > 4096
-            || inserted_text.len() > 1024 * 1024
+            || document_id.len() > settings.ide.kernel.maximum_document_id_bytes
+            || inserted_text.len() > settings.ide.kernel.maximum_inserted_text_bytes
             || target_revision != base_revision.saturating_add(1)
         {
             return Err(DurableStateError::InvalidBufferDelta);
@@ -501,7 +524,7 @@ impl DurableStateStore {
         next.push_str(&contents[..start_byte]);
         next.push_str(inserted_text);
         next.push_str(&contents[end_byte..]);
-        if next.len() > 8 * 1024 * 1024 {
+        if next.len() > settings.ide.kernel.maximum_buffer_bytes {
             return Err(DurableStateError::InvalidBufferDelta);
         }
         let target_revision_i64 =
@@ -629,7 +652,9 @@ impl DurableStateStore {
         if changes.is_empty() {
             return Err(DurableStateError::EmptyTransaction);
         }
-        if workspace_id.is_empty() || workspace_id.len() > 256 {
+        if workspace_id.is_empty()
+            || workspace_id.len() > runtime_config().ide.kernel.maximum_workspace_id_bytes
+        {
             return Err(DurableStateError::InvalidWorkspaceId);
         }
         let expected_workspace_revision = i64::try_from(expected_workspace_revision)
@@ -808,7 +833,9 @@ impl DurableStateStore {
         receipt: Option<(&str, &DeleteResponseBuilder<'_>)>,
         fs_transaction_id: Option<&str>,
     ) -> Result<(Option<DurableCommitReceipt>, Option<Vec<u8>>), DurableStateError> {
-        if workspace_id.is_empty() || workspace_id.len() > 256 {
+        if workspace_id.is_empty()
+            || workspace_id.len() > runtime_config().ide.kernel.maximum_workspace_id_bytes
+        {
             return Err(DurableStateError::InvalidWorkspaceId);
         }
         let expected_workspace_revision = i64::try_from(expected_workspace_revision)

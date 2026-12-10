@@ -11,6 +11,7 @@ use tokio::{
     sync::{Mutex, OwnedSemaphorePermit, Semaphore},
     time::Instant,
 };
+use vityo_runtime_config::runtime_config;
 
 use crate::cancellation::AgentCancellationToken;
 
@@ -224,7 +225,13 @@ impl ProviderRouter {
             failure.kind,
             ProviderFailureKind::RateLimited | ProviderFailureKind::TransientUnavailable
         ) {
-            let until = Instant::now() + failure.retry_after.unwrap_or(Duration::from_secs(1));
+            let until = Instant::now()
+                + failure.retry_after.unwrap_or(Duration::from_millis(
+                    runtime_config()
+                        .coding_agent
+                        .provider
+                        .default_retry_after_ms,
+                ));
             self.unavailable_until
                 .lock()
                 .await

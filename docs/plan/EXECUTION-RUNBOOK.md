@@ -8,7 +8,7 @@
 
 The current user request and its existing approvals define the scope and authority for a task. A request to review or edit a plan authorizes only that planning work. A pending item, historical delivery, or the existence of `docs/plan/` does not authorize implementation, regression, or publication.
 
-Use ordinary repository workflow for routine investigation, documentation, and bounded fixes. A planning tool is not a prerequisite for implementation. When a task explicitly uses a planning workflow, follow its currently installed instructions and configured workspace; this runbook does not copy tool lifecycle commands or state formats.
+Use ordinary repository workflow for routine investigation, documentation, and bounded fixes.
 
 Resolve discoverable facts and ordinary in-scope defects directly. Report material findings without treating every report as an approval request. If work needs a new product decision, published-contract change, risk allowance, or explicitly required approval, first prepare the concrete proposal from available evidence. Pause only dependent work and continue independent authorized work.
 
@@ -34,6 +34,6 @@ Platform package/build evidence does not establish live product behavior. Instal
 
 ## Planning And Observation
 
-`docs/plan/` is a repository entrypoint and document location, not a mandatory or authoritative in-repository planning state. Active state for an installed planning tool follows its configured workspace. No planning state or evidence grants implementation, publication, installation, launch, or live-acceptance authority beyond the current user request.
+Milestone descriptions under `docs/plan/` link to repository requirements and verification guidance.
 
 For delegated work, do not use fast mode. Treat at least a 10-minute window for ordinary work and 30 minutes for large work as progress checkpoints, never cancellation deadlines. Use the host's own completion notification: start the work and let its completion arrive instead of splitting the window into repeated waits; only a host that cannot notify needs bounded waits, and each expiry must carry a progress update. Continue observing or report the exact unresolved state and recovery path. Do not add arbitrary timeouts to product behavior. See the [contributor workflow](../specs/CONTRIBUTOR-AND-AGENT-SPEC.md) for the full delivery boundary.

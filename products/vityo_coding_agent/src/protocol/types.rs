@@ -5,14 +5,11 @@ use std::collections::HashSet;
 use agent_client_protocol::{JsonRpcRequest, JsonRpcResponse};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use vityo_runtime_config::runtime_config;
 
 pub const ACP_PROTOCOL_VERSION: u8 = 1;
 pub const VITYO_EXTENSION_PREFIX: &str = "_vityo.dev/";
 pub const VITYO_WORKSPACE_CHANGE_PROPOSAL: &str = "_vityo.dev/workspace-change-proposal";
-pub const ACP_MAX_MESSAGE_BYTES: usize = 1024 * 1024;
-pub const MAX_PROPOSAL_RESOURCES: usize = 64;
-pub const MAX_PROPOSAL_EDITS: usize = 500;
-pub const MAX_REPLACEMENT_UTF16_UNITS: usize = 200_000;
 
 /// Params for the capability-gated, correlated workspace proposal request.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -129,7 +126,13 @@ pub enum ProposalValidationError {
 
 impl VityoWorkspaceChangeProposalRequest {
     pub fn validate(&self) -> Result<(), ProposalValidationError> {
-        if self.session_id.is_empty() || utf16_len(&self.session_id) > 256 {
+        if self.session_id.is_empty()
+            || utf16_len(&self.session_id)
+                > runtime_config()
+                    .coding_agent
+                    .protocol
+                    .maximum_session_id_utf16_units
+        {
             return Err(ProposalValidationError::InvalidProposalId);
         }
         self.proposal.validate()
@@ -243,10 +246,19 @@ pub fn workspace_snapshot_from_error_data(
 
 impl VityoWorkspaceChangeProposal {
     pub fn validate(&self) -> Result<(), ProposalValidationError> {
-        if self.id.is_empty() || utf16_len(&self.id) > 256 {
+        let settings = runtime_config();
+        if self.id.is_empty()
+            || utf16_len(&self.id)
+                > settings
+                    .coding_agent
+                    .protocol
+                    .maximum_session_id_utf16_units
+        {
             return Err(ProposalValidationError::InvalidProposalId);
         }
-        if self.resources.is_empty() || self.resources.len() > MAX_PROPOSAL_RESOURCES {
+        if self.resources.is_empty()
+            || self.resources.len() > settings.coding_agent.protocol.maximum_proposal_resources
+        {
             return Err(ProposalValidationError::InvalidResourceCount);
         }
 
@@ -254,7 +266,13 @@ impl VityoWorkspaceChangeProposal {
         let mut edit_count = 0usize;
         let mut replacement_len = 0usize;
         for resource in &self.resources {
-            if resource.resource_id.is_empty() || utf16_len(&resource.resource_id) > 4096 {
+            if resource.resource_id.is_empty()
+                || utf16_len(&resource.resource_id)
+                    > settings
+                        .coding_agent
+                        .protocol
+                        .maximum_resource_id_utf16_units
+            {
                 return Err(ProposalValidationError::InvalidResourceId);
             }
             if !resource_ids.insert(resource.resource_id.as_str()) {
@@ -264,7 +282,7 @@ impl VityoWorkspaceChangeProposal {
                 return Err(ProposalValidationError::InvalidEditCount);
             }
             edit_count = edit_count.saturating_add(resource.edits.len());
-            if edit_count > MAX_PROPOSAL_EDITS {
+            if edit_count > settings.coding_agent.protocol.maximum_proposal_edits {
                 return Err(ProposalValidationError::InvalidEditCount);
             }
             for edit in &resource.edits {
@@ -272,7 +290,12 @@ impl VityoWorkspaceChangeProposal {
                     return Err(ProposalValidationError::InvalidEditRange);
                 }
                 replacement_len = replacement_len.saturating_add(utf16_len(&edit.replacement));
-                if replacement_len > MAX_REPLACEMENT_UTF16_UNITS {
+                if replacement_len
+                    > settings
+                        .coding_agent
+                        .protocol
+                        .maximum_replacement_utf16_units
+                {
                     return Err(ProposalValidationError::ReplacementTextTooLarge);
                 }
             }

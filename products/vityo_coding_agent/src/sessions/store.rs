@@ -13,6 +13,7 @@ use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Mutex as AsyncMutex;
+use vityo_runtime_config::runtime_config;
 
 use super::events::{
     SessionCheckpoint, SessionCorrelation, SessionEvent, SessionEventDraft, SessionEventKind,
@@ -286,7 +287,12 @@ pub struct InMemorySessionEventStore {
 
 impl Default for InMemorySessionEventStore {
     fn default() -> Self {
-        Self::new(SessionRedactor::default(), 256, 65_536)
+        let settings = runtime_config();
+        Self::new(
+            SessionRedactor::default(),
+            settings.coding_agent.sessions.event_page_size,
+            settings.coding_agent.sessions.maximum_event_bytes,
+        )
     }
 }
 
@@ -867,7 +873,12 @@ impl FileSessionEventStore {
 
 impl Default for FileSessionEventStore {
     fn default() -> Self {
-        Self::new("sessions", 256, 65_536)
+        let settings = runtime_config();
+        Self::new(
+            settings.coding_agent.sessions.default_directory.as_str(),
+            settings.coding_agent.sessions.event_page_size,
+            settings.coding_agent.sessions.maximum_event_bytes,
+        )
     }
 }
 

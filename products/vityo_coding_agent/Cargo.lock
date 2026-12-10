@@ -2755,6 +2755,15 @@ dependencies = [
  "tokio-util",
  "tracing",
  "uuid",
+ "vityo-runtime-config",
+]
+
+[[package]]
+name = "vityo-runtime-config"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

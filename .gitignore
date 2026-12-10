@@ -45,7 +45,7 @@ node_modules/
 **/.ruff_cache/
 **/.turbo/
 **/build/
-/products/vityo_app/target/
+**/target/
 /products/vityo_app/output/playwright/
 /build-*/
 **/coverage/
@@ -81,7 +81,7 @@ docs/audit/defects/
 !products/vityo_app/test/**/*.tmp
 !products/vityo_app/test/**/*.log
 
-# Better Plan runtime lock state is host-local; never commit it.
+# Local lock files
 **/.better-plan.lock
 
 # Ephemeral browser-tool captures are host-local state.
@@ -105,5 +105,5 @@ products/vityo_app/test/failures/
 *.trace
 *.jsonl
 
-# internal delivery-programme state, never part of the published tree
+# Local working files
 docs/plans/

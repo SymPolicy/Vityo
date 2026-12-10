@@ -15,6 +15,8 @@ use agent_client_protocol::{Agent, ConnectTo, Error, Stdio};
 use serde_json::{Map, Value, json};
 use tokio::sync::{Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
+#[cfg(test)]
+use vityo_runtime_config::runtime_config;
 
 use crate::{
     application::{AgentApplication, AgentSession},
@@ -1022,7 +1024,11 @@ mod tests {
             .unwrap();
         assert!(receipts.is_empty());
 
-        let store = FileSessionEventStore::new(&session_directory, 256, 65_536);
+        let store = FileSessionEventStore::new(
+            &session_directory,
+            runtime_config().coding_agent.sessions.event_page_size,
+            runtime_config().coding_agent.sessions.maximum_event_bytes,
+        );
         let events = store.load(&session_id, 0, 32).await.unwrap();
         assert!(!events.corrupted_tail);
         assert!(events.events.iter().any(|event| {

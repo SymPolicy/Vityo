@@ -70,6 +70,12 @@ For an endpoint that requires no authentication, use `"auth": { "mode": "none" }
 `secretRef.account`; the runtime resolves that reference from the native credential store. The
 reference identifies a credential and never contains its value.
 
+`capabilities.maxConcurrency` can be set explicitly; if omitted, the provider
+reader uses `ide.modelDefaults.maxConcurrency` from the operation's validated
+[runtime configuration](./RUNTIME-CONFIG.md). The workbench writes its selected
+concurrency when creating a provider profile. Opening an existing profile
+never changes the saved endpoint or credential reference.
+
 `capabilities.contextTokens` is required. It is the model's full per-generation context window,
 including both input and output, and it also drives history compaction (see below).
 

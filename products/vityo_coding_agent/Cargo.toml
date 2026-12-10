@@ -33,6 +33,7 @@ tokio = { version = "1.52", features = ["io-std", "io-util", "macros", "process"
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 uuid = { version = "1.18", features = ["serde", "v4"] }
+vityo-runtime-config = { version = "=0.1.0", path = "../../packages/vityo_runtime_config" }
 
 [dev-dependencies]
 rmcp = { version = "=3.5.0", default-features = false, features = ["server"] }

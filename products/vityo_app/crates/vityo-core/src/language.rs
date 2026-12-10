@@ -12,6 +12,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
+use vityo_runtime_config::runtime_config;
 
 use crate::{
     CoreError,
@@ -80,6 +81,7 @@ pub fn decode_jsonrpc_frame(bytes: &[u8]) -> Result<(Value, usize), CoreError> {
 }
 
 pub fn read_jsonrpc_frame(reader: &mut impl Read) -> Result<Value, CoreError> {
+    let settings = runtime_config();
     let mut header = Vec::new();
     let mut byte = [0_u8; 1];
     while !header.ends_with(b"\r\n\r\n") {
@@ -90,7 +92,7 @@ pub fn read_jsonrpc_frame(reader: &mut impl Read) -> Result<Value, CoreError> {
             ));
         }
         header.push(byte[0]);
-        if header.len() > 16 * 1024 {
+        if header.len() > settings.ide.language.jsonrpc_header_bytes {
             return Err(CoreError::Validation("JSON-RPC header is too large".into()));
         }
     }
@@ -105,7 +107,7 @@ pub fn read_jsonrpc_frame(reader: &mut impl Read) -> Result<Value, CoreError> {
                 .flatten()
         })
         .ok_or_else(|| CoreError::Validation("missing JSON-RPC content length".into()))?;
-    if content_length > 8 * 1024 * 1024 {
+    if content_length > settings.ide.language.jsonrpc_frame_bytes {
         return Err(CoreError::Validation("JSON-RPC frame is too large".into()));
     }
     let mut body = vec![0_u8; content_length];

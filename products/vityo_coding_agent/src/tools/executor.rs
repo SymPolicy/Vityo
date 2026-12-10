@@ -1187,7 +1187,13 @@ fn credential_name(name: &str) -> bool {
     let normalized: String = name
         .to_ascii_lowercase()
         .chars()
-        .map(|ch| if matches!(ch, '-' | ' ' | '.') { '_' } else { ch })
+        .map(|ch| {
+            if matches!(ch, '-' | ' ' | '.') {
+                '_'
+            } else {
+                ch
+            }
+        })
         .collect();
     normalized.contains("authorization")
         || [

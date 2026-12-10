@@ -6,11 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
-const MAXIMUM_FILE_BYTES: u64 = 512 * 1024;
-const MAXIMUM_LIST_ENTRIES: usize = 50_000;
-const MAXIMUM_WATCH_EVENTS: usize = 1_024;
-const MAXIMUM_INDEXED_FILES: usize = 10_000;
-const MAXIMUM_INDEXED_TEXT_BYTES: usize = 32 * 1024 * 1024;
+use vityo_runtime_config::runtime_config;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentChange {
@@ -289,6 +285,7 @@ impl WorkspaceFileService {
     }
 
     pub fn open_scope(&mut self, scope_id: &str, root: &Path) -> Result<(), FileServiceError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         if !valid_identifier(scope_id) || !root.is_absolute() {
             return Err(FileServiceError::InvalidRequest);
         }
@@ -337,12 +334,13 @@ impl WorkspaceFileService {
     }
 
     pub fn read(&self, scope_id: &str, relative_path: &str) -> Result<Vec<u8>, FileServiceError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let target = self.resolve_existing(scope_id, relative_path)?;
         let metadata = fs::metadata(&target).map_err(map_io_error)?;
         if !metadata.is_file() {
             return Err(FileServiceError::NotFile);
         }
-        if metadata.len() > MAXIMUM_FILE_BYTES {
+        if metadata.len() > runtime_config().ide.workspace.maximum_file_bytes {
             return Err(FileServiceError::CapacityExceeded);
         }
         let mut file = fs::File::open(target).map_err(map_io_error)?;
@@ -360,7 +358,8 @@ impl WorkspaceFileService {
         create_parents: bool,
         atomic: bool,
     ) -> Result<(), FileServiceError> {
-        if contents.len() as u64 > MAXIMUM_FILE_BYTES {
+        let _operation = vityo_runtime_config::Operation::begin();
+        if contents.len() as u64 > runtime_config().ide.workspace.maximum_file_bytes {
             return Err(FileServiceError::CapacityExceeded);
         }
         let target = self.resolve_target(scope_id, relative_path)?;
@@ -505,13 +504,20 @@ impl WorkspaceFileService {
         relative_path: &str,
         recursive: bool,
     ) -> Result<Vec<FileEntry>, FileServiceError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let root = self.resolve_existing(scope_id, relative_path)?;
         if !root.is_dir() {
             return Err(FileServiceError::NotDirectory);
         }
         let scope_root = self.scope(scope_id)?;
         let mut entries = Vec::new();
-        collect_entries(scope_root, &root, recursive, &mut entries)?;
+        collect_entries(
+            scope_root,
+            &root,
+            recursive,
+            &mut entries,
+            runtime_config().ide.workspace.maximum_list_entries,
+        )?;
         entries.sort_unstable_by(|left, right| left.relative_path.cmp(&right.relative_path));
         Ok(entries)
     }
@@ -542,6 +548,7 @@ impl WorkspaceFileService {
         relative_path: &str,
         recursive: bool,
     ) -> Result<(), FileServiceError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         if !valid_identifier(watch_id) || self.watchers.contains_key(watch_id) {
             return Err(FileServiceError::InvalidRequest);
         }
@@ -559,13 +566,14 @@ impl WorkspaceFileService {
     }
 
     pub fn poll_watch(&mut self, watch_id: &str) -> Result<WatchPoll, FileServiceError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let watch = self
             .watchers
             .get(watch_id)
             .ok_or(FileServiceError::UnknownWatch)?;
         let next = self.snapshot(&watch.scope_id, &watch.relative_path, watch.recursive)?;
         let mut events = diff_snapshots(&watch.snapshot, &next);
-        let overflowed = events.len() > MAXIMUM_WATCH_EVENTS;
+        let overflowed = events.len() > runtime_config().ide.workspace.maximum_watch_events;
         if overflowed {
             events.clear();
         }
@@ -597,7 +605,13 @@ impl WorkspaceFileService {
         cursor: usize,
         limit: usize,
     ) -> Result<PagedSearchResult, FileServiceError> {
-        if query.is_empty() || query.len() > 1_024 || limit == 0 || limit > 1_000 {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let workspace_config = runtime_config().ide.workspace.clone();
+        if query.is_empty()
+            || query.len() > workspace_config.search_query_maximum_bytes
+            || limit == 0
+            || limit > workspace_config.search_maximum_results
+        {
             return Err(FileServiceError::InvalidRequest);
         }
         let entries = self.list(scope_id, ".", true)?;
@@ -625,7 +639,7 @@ impl WorkspaceFileService {
             if entry.kind != FileKind::File {
                 continue;
             }
-            if entry.size > MAXIMUM_FILE_BYTES {
+            if entry.size > workspace_config.maximum_file_bytes {
                 skipped_large_files += 1;
                 continue;
             }
@@ -706,8 +720,10 @@ impl WorkspaceFileService {
         if let Some(previous) = index.files.remove(&entry.relative_path) {
             index.total_bytes = index.total_bytes.saturating_sub(previous.contents.len());
         }
-        if index.files.len() < MAXIMUM_INDEXED_FILES
-            && index.total_bytes.saturating_add(contents.len()) <= MAXIMUM_INDEXED_TEXT_BYTES
+        let workspace_config = runtime_config().ide.workspace.clone();
+        if index.files.len() < workspace_config.maximum_indexed_files
+            && index.total_bytes.saturating_add(contents.len())
+                <= workspace_config.maximum_indexed_text_bytes
         {
             index.total_bytes += contents.len();
             index.files.insert(
@@ -846,7 +862,7 @@ pub enum FileServiceError {
 
 fn valid_identifier(value: &str) -> bool {
     !value.is_empty()
-        && value.len() <= 256
+        && value.len() <= runtime_config().ide.workspace.maximum_identifier_bytes
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
@@ -905,6 +921,7 @@ fn collect_entries(
     directory: &Path,
     recursive: bool,
     entries: &mut Vec<FileEntry>,
+    limit: usize,
 ) -> Result<(), FileServiceError> {
     let mut children = fs::read_dir(directory)
         .map_err(map_io_error)?
@@ -912,7 +929,7 @@ fn collect_entries(
         .map_err(|_| FileServiceError::Io)?;
     children.sort_unstable_by_key(fs::DirEntry::file_name);
     for child in children {
-        if entries.len() >= MAXIMUM_LIST_ENTRIES {
+        if entries.len() >= limit {
             return Err(FileServiceError::CapacityExceeded);
         }
         let path = child.path();
@@ -930,7 +947,7 @@ fn collect_entries(
             .into_owned();
         entries.push(entry_for(&relative, &metadata)?);
         if recursive && metadata.is_dir() && !metadata.file_type().is_symlink() {
-            collect_entries(scope_root, &path, true, entries)?;
+            collect_entries(scope_root, &path, true, entries, limit)?;
         }
     }
     Ok(())

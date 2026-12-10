@@ -19,6 +19,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
+use vityo_runtime_config::runtime_config;
 
 use crate::{
     application::AgentSession,
@@ -47,8 +48,6 @@ use super::terminal::build_terminal_tools;
 
 pub const VITYO_HOST_ROOT_ID: &str = "flow-hero";
 const TOOL_CATALOG_VERSION: &str = "vityo-acp-v1";
-const MAX_SNAPSHOTS: usize = 128;
-const MAX_TOOL_RESULT_BYTES: usize = 256 * 1024;
 
 const READ_FILE: &str = "fs/read_text_file";
 const WRITE_FILE: &str = "fs/write_text_file";
@@ -78,6 +77,8 @@ impl SessionOperations {
         proposal_enabled: bool,
         restored_grants: Vec<PermissionGrant>,
     ) -> Result<Self, OperationSetupError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
         let mut workspace_roots = Vec::with_capacity(additional_directories.len() + 1);
         workspace_roots.push(cwd.clone());
         workspace_roots.extend(additional_directories);
@@ -92,7 +93,8 @@ impl SessionOperations {
             .ok_or(OperationSetupError::InvalidWorkspaceRoot)?;
         let roots = vec![root];
         let mut grant_store =
-            PermissionGrantStore::new(64).ok_or(OperationSetupError::InvalidPolicy)?;
+            PermissionGrantStore::new(settings.coding_agent.operations.maximum_permission_grants)
+                .ok_or(OperationSetupError::InvalidPolicy)?;
         for grant in restored_grants {
             if grant.session_id == session_id {
                 grant_store.grant(grant);
@@ -137,8 +139,15 @@ impl SessionOperations {
             catalog,
             adapters,
             Vec::new(),
-            ToolExecutionLimits::new(8, 128, 256 * 1024)
-                .ok_or(OperationSetupError::InvalidPolicy)?,
+            ToolExecutionLimits::new(
+                settings.coding_agent.operations.maximum_tool_in_flight,
+                settings
+                    .coding_agent
+                    .operations
+                    .maximum_tool_receipt_entries,
+                settings.coding_agent.operations.maximum_tool_argument_bytes,
+            )
+            .ok_or(OperationSetupError::InvalidPolicy)?,
         );
         Ok(Self {
             executor,
@@ -367,7 +376,10 @@ impl AcpToolRuntime {
                 1,
                 [ToolRisk::Read, ToolRisk::Write, ToolRisk::Process],
                 std::iter::empty(),
-                MAX_TOOL_RESULT_BYTES,
+                runtime_config()
+                    .coding_agent
+                    .operations
+                    .maximum_tool_result_bytes,
             )
             .expect("positive policy limits"),
             grants: self.operations.grants.clone(),
@@ -389,13 +401,11 @@ impl AcpToolRuntime {
         // per-call decision. Other tools keep the session option because the
         // grant stays scoped to the same tool, risk, and root.
         let process_call = call.name.starts_with("terminal/");
-        let mut options = vec![
-            PermissionOption::new(
-                PermissionOptionId::new("allow-once"),
-                "Allow once",
-                PermissionOptionKind::AllowOnce,
-            ),
-        ];
+        let mut options = vec![PermissionOption::new(
+            PermissionOptionId::new("allow-once"),
+            "Allow once",
+            PermissionOptionKind::AllowOnce,
+        )];
         if !process_call {
             options.push(PermissionOption::new(
                 PermissionOptionId::new("allow-always"),
@@ -590,12 +600,13 @@ struct WorkspaceSnapshots {
 
 impl WorkspaceSnapshots {
     fn insert(&mut self, snapshot: WorkspaceSnapshot) {
+        let settings = runtime_config();
         self.order
             .retain(|resource| resource != &snapshot.resource_id);
         self.order.push_back(snapshot.resource_id.clone());
         self.by_resource
             .insert(snapshot.resource_id.clone(), snapshot);
-        while self.by_resource.len() > MAX_SNAPSHOTS {
+        while self.by_resource.len() > settings.coding_agent.operations.maximum_snapshots {
             if let Some(oldest) = self.order.pop_front() {
                 self.by_resource.remove(&oldest);
             }
@@ -887,6 +898,7 @@ fn operation_catalog(
     filesystem_write: bool,
     proposal_enabled: bool,
 ) -> Result<Vec<ToolDescriptor>, OperationSetupError> {
+    let settings = runtime_config();
     let proposal_enabled = proposal_enabled && filesystem_read && filesystem_write;
     let output_schema = object_schema(json!({"type":"object","additionalProperties":true}))?;
     let mut descriptors = Vec::new();
@@ -913,7 +925,7 @@ fn operation_catalog(
                 Some("path".to_owned()),
                 None,
                 BTreeMap::new(),
-                MAX_TOOL_RESULT_BYTES,
+                settings.coding_agent.operations.maximum_tool_result_bytes,
             )
             .and_then(|descriptor| descriptor.with_path_domain(ToolPathDomain::HostManaged))
             .map_err(|_| OperationSetupError::InvalidSchema)?,
@@ -941,7 +953,7 @@ fn operation_catalog(
                 Some("path".to_owned()),
                 None,
                 BTreeMap::new(),
-                MAX_TOOL_RESULT_BYTES,
+                settings.coding_agent.operations.maximum_tool_result_bytes,
             )
             .and_then(|descriptor| descriptor.with_path_domain(ToolPathDomain::HostManaged))
             .map_err(|_| OperationSetupError::InvalidSchema)?,
@@ -995,7 +1007,7 @@ fn operation_catalog(
                 None,
                 None,
                 BTreeMap::new(),
-                MAX_TOOL_RESULT_BYTES,
+                settings.coding_agent.operations.maximum_tool_result_bytes,
             )
             .and_then(ToolDescriptor::with_host_review)
             .map_err(|_| OperationSetupError::InvalidSchema)?,
@@ -1212,11 +1224,8 @@ mod tests {
                         !raw_text.contains(ENV_MARKER.as_str()),
                         "environment values never reach the approval surface"
                     );
-                    let kinds: Vec<PermissionOptionKind> = request
-                        .options
-                        .iter()
-                        .map(|option| option.kind)
-                        .collect();
+                    let kinds: Vec<PermissionOptionKind> =
+                        request.options.iter().map(|option| option.kind).collect();
                     assert!(
                         !kinds.contains(&PermissionOptionKind::AllowAlways),
                         "a process call never offers a blanket session grant"

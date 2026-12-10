@@ -5,14 +5,10 @@ use std::{
 };
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use vityo_runtime_config::runtime_config;
 use vityo_workspace::{DocumentChange, FileKind, WorkspaceActor, WorkspaceFileService};
 
 use crate::CoreError;
-
-const MAX_INDEX_ENTRIES: usize = 5_000;
-const MAX_INDEX_DEPTH: usize = 10;
-const MAX_UNDO_STATES: usize = 100;
-const IGNORED_DIRS: &[&str] = &[".git", "target", "node_modules", "build"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkspaceEntry {
@@ -104,8 +100,9 @@ impl DocumentBuffer {
                 "edit range is not UTF-8 boundary safe".into(),
             ));
         }
-        if self.undo.len() == MAX_UNDO_STATES {
-            self.undo.remove(0);
+        let limit = runtime_config().ide.workspace.undo_maximum_states;
+        if self.undo.len() >= limit {
+            self.undo.drain(..=self.undo.len() - limit);
         }
         self.undo.push(self.content.clone());
         self.redo.clear();
@@ -190,6 +187,7 @@ impl WorkspaceManager {
     }
 
     pub fn open_root(&mut self, root: PathBuf) -> Result<(), CoreError> {
+        let _operation = vityo_runtime_config::Operation::begin();
         let metadata = fs::metadata(&root)?;
         if !metadata.is_dir() {
             return Err(CoreError::Validation(
@@ -210,6 +208,8 @@ impl WorkspaceManager {
     }
 
     pub fn list_dir(&self, relative: &Path) -> Result<Vec<WorkspaceEntry>, CoreError> {
+        let _operation = vityo_runtime_config::Operation::begin();
+        let settings = runtime_config();
         self.require_root()?;
         let relative_string = path_string(relative);
         let entries = self
@@ -220,14 +220,19 @@ impl WorkspaceManager {
             .filter_map(|entry| {
                 let path = PathBuf::from(&entry.relative_path);
                 let name = path.file_name()?.to_str()?.to_owned();
-                (!name.starts_with('.') && !IGNORED_DIRS.contains(&name.as_str())).then_some(
-                    WorkspaceEntry {
-                        name,
-                        relative_path: path,
-                        is_dir: entry.kind == FileKind::Directory,
-                        size_bytes: entry.size,
-                    },
-                )
+                (!name.starts_with('.')
+                    && !settings
+                        .ide
+                        .workspace
+                        .index_ignored_directories
+                        .iter()
+                        .any(|ignored| ignored == &name))
+                .then_some(WorkspaceEntry {
+                    name,
+                    relative_path: path,
+                    is_dir: entry.kind == FileKind::Directory,
+                    size_bytes: entry.size,
+                })
             })
             .collect();
         entries.sort_by(|left, right| {
@@ -392,25 +397,38 @@ fn language_for_path(path: &Path) -> &'static str {
 
 fn index_workspace(root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    index_directory(root, root, 0, &mut files);
+    index_directory(root, root, 0, &mut files, &runtime_config().ide.workspace);
     files.sort();
     files
 }
 
-fn index_directory(root: &Path, directory: &Path, depth: usize, files: &mut Vec<PathBuf>) {
-    if depth > MAX_INDEX_DEPTH || files.len() >= MAX_INDEX_ENTRIES {
+fn index_directory(
+    root: &Path,
+    directory: &Path,
+    depth: usize,
+    files: &mut Vec<PathBuf>,
+    workspace_config: &vityo_runtime_config::IdeWorkspaceSettings,
+) {
+    if depth > workspace_config.index_maximum_depth
+        || files.len() >= workspace_config.index_maximum_entries
+    {
         return;
     }
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };
     for entry in entries.flatten() {
-        if files.len() >= MAX_INDEX_ENTRIES {
+        if files.len() >= workspace_config.index_maximum_entries {
             break;
         }
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
-        if name.starts_with('.') || IGNORED_DIRS.contains(&name) {
+        if name.starts_with('.')
+            || workspace_config
+                .index_ignored_directories
+                .iter()
+                .any(|ignored| ignored == name)
+        {
             continue;
         }
         let path = entry.path();
@@ -418,7 +436,7 @@ fn index_directory(root: &Path, directory: &Path, depth: usize, files: &mut Vec<
             continue;
         };
         if metadata.is_dir() {
-            index_directory(root, &path, depth + 1, files);
+            index_directory(root, &path, depth + 1, files, workspace_config);
         } else if metadata.is_file()
             && let Ok(relative) = path.strip_prefix(root)
         {
