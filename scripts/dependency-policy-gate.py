@@ -25,7 +25,8 @@ PACKAGE_JSON_PATH = Path("prototype/package.json")
 POLICY_PATH = Path("DEPENDENCY-USAGE.md")
 RUST_MANIFEST_PATHS = (
     Path("products/vityo_coding_agent/Cargo.toml"),
-    Path("products/vityo_app/native/vityod/Cargo.toml"),
+    Path("products/vityo_app/Cargo.toml"),
+    Path("packages/vityo_runtime_config/Cargo.toml"),
 )
 
 
@@ -281,8 +282,12 @@ def run_gate(
 
     Returns: (passed, registered, unregistered, details_for_json)
     """
-    pubspec = parse_pubspec_dependencies(resolve_path(root, PUBSPEC_PATH))
-    package_json = parse_package_json_dependencies(resolve_path(root, PACKAGE_JSON_PATH))
+    pubspec_path = resolve_path(root, PUBSPEC_PATH)
+    pubspec = parse_pubspec_dependencies(pubspec_path) if pubspec_path.exists() else {}
+    package_path = resolve_path(root, PACKAGE_JSON_PATH)
+    if not package_path.is_file():
+        raise DependencyPolicyError(f"Missing prototype manifest: {PACKAGE_JSON_PATH}")
+    package_json = parse_package_json_dependencies(package_path)
     policy = parse_policy_registered_deps(resolve_path(root, POLICY_PATH))
     cargo_deps = parse_cargo_workspace_dependencies(root, rust_manifest_paths)
 
@@ -290,8 +295,8 @@ def run_gate(
     npm_deps = {pkg for names in package_json.values() for pkg in names}
     all_deps = dart_deps | npm_deps | set(cargo_deps)
     registered_deps = sorted(all_deps & policy)
-    unregistered_deps = sorted(all_deps - policy - SDK_DEPENDENCIES)
-    sdk_deps_seen = sorted(dart_deps & SDK_DEPENDENCIES)
+    sdk_deps_seen = sorted((dart_deps & SDK_DEPENDENCIES) - npm_deps - set(cargo_deps))
+    unregistered_deps = sorted(all_deps - policy - set(sdk_deps_seen))
 
     passed = len(unregistered_deps) == 0
 
@@ -325,7 +330,7 @@ def run_gate(
         output = {
             "gate": "dependency-policy",
             "passed": passed,
-            "pubspec_path": PUBSPEC_PATH.as_posix(),
+            "pubspec_path": PUBSPEC_PATH.as_posix() if pubspec else None,
             "package_json_path": PACKAGE_JSON_PATH.as_posix(),
             "cargo_manifest_paths": [display_path(root, path) for path in rust_manifest_paths],
             "policy_path": POLICY_PATH.as_posix(),
@@ -337,7 +342,8 @@ def run_gate(
         }
         print(json.dumps(output, indent=2))
     else:
-        print(f"[dependency-policy-gate] pubspec: {PUBSPEC_PATH.as_posix()}")
+        if pubspec:
+            print(f"[dependency-policy-gate] pubspec: {PUBSPEC_PATH.as_posix()}")
         print(f"[dependency-policy-gate] package.json: {PACKAGE_JSON_PATH.as_posix()}")
         for manifest in rust_manifest_paths:
             print(f"[dependency-policy-gate] cargo: {display_path(root, manifest)}")

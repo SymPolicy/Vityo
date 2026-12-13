@@ -121,6 +121,19 @@ class RustDependencyPolicyTest(unittest.TestCase):
         serde_json_detail = next(item for item in details if item["package"] == "serde_json")
         self.assertEqual(serde_json_detail["declarations"][0]["alias"], "json-wire")
 
+    def test_native_inventory_includes_all_workspaces_and_prototype(self) -> None:
+        passed, registered, _, details = self.gate.run_gate(root=REPO_ROOT)
+        self.assertTrue(passed)
+        self.assertIn("playwright-core", registered)
+        self.assertIn("windows-sys", registered)
+        self.assertIn("gpui-pre-apple", registered)
+        manifests = {item["manifest"] for dep in details for item in dep["declarations"]}
+        self.assertEqual(manifests, {
+            "products/vityo_app/Cargo.toml",
+            "products/vityo_coding_agent/Cargo.toml",
+            "packages/vityo_runtime_config/Cargo.toml",
+        })
+
     def test_missing_cargo_manifest_fails_closed(self) -> None:
         with self.assertRaises(self.gate.DependencyPolicyError):
             self.gate.parse_cargo_workspace_dependencies(

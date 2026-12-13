@@ -86,6 +86,7 @@ flowchart TB
 | adapter / schema / handoff 合同 | 更新 `docs/contracts/`、`docs/external/for-styio/`、`docs/external/for-pafio/` 与 `TEST-CATALOG` 对应映射 |
 | module lifecycle / distribution / capability | 更新 manifest、capability matrix、分发 schema 与测试目录条目 |
 | 文档结构或交付边界 | 更新相关 `README.md` / `INDEX.md` 并运行 `python3 scripts/repo-hygiene-gate.py --mode tracked` |
+| 依赖或锁文件 | 运行 `python3 scripts/dependency-policy-gate.py` 与 `python3 scripts/supply-chain-governance-gate.py`，核对三个 Cargo 工作区和原型 npm 登记。直接依赖登记不替代许可审核。 |
 | IDE architecture / 产品线边界 | `python3 scripts/check_architecture_boundaries.py` 与 `python3 scripts/check_product_line_boundaries.py` |
 | sandbox / agent / module security | `python3 scripts/check_security_baseline.py`，必要时同步安全治理文档 |
 | performance-sensitive IDE path | `python3 scripts/check_performance_budgets.py`，必要时运行 `python3 scripts/performance-gate.py --threshold 1.10` |

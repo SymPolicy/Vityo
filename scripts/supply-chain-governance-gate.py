@@ -20,10 +20,14 @@ REQUIRED_POLICY_FILES = (
     Path("LICENSE-POLICY.md"),
     Path("docs/governance/SECURITY-AND-SUPPLY-CHAIN.md"),
     Path("docs/specs/THIRD-PARTY.md"),
-    Path("products/vityo_app/pubspec.lock"),
+    Path("products/vityo_app/Cargo.toml"),
+    Path("products/vityo_app/Cargo.lock"),
+    Path("packages/vityo_runtime_config/Cargo.toml"),
+    Path("packages/vityo_runtime_config/Cargo.lock"),
+    Path("prototype/package.json"),
     Path("prototype/package-lock.json"),
     Path("products/vityo_coding_agent/Cargo.toml"),
-    Path("products/vityo_app/native/vityod/Cargo.toml"),
+    Path("products/vityo_coding_agent/Cargo.lock"),
 )
 
 REQUIRED_GATE_SCRIPTS = (
@@ -406,7 +410,10 @@ def check_dependabot(root: Path) -> list[CheckResult]:
 
 def check_policy_surfaces(root: Path) -> list[CheckResult]:
     results: list[CheckResult] = []
-    for path in REQUIRED_POLICY_FILES:
+    required_files = REQUIRED_POLICY_FILES
+    if (root / "products/vityo_app/pubspec.yaml").exists():
+        required_files += (Path("products/vityo_app/pubspec.lock"),)
+    for path in required_files:
         exists = (root / path).is_file()
         results.append(
             CheckResult(

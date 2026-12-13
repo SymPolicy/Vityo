@@ -114,10 +114,14 @@ class SupplyChainGovernanceGateTest(unittest.TestCase):
             "scripts/check_license_policy.py\n",
         )
         self._write_file(root, "docs/specs/THIRD-PARTY.md")
-        self._write_file(root, "products/vityo_app/pubspec.lock")
+        self._write_file(root, "products/vityo_app/Cargo.toml")
+        self._write_file(root, "products/vityo_app/Cargo.lock")
+        self._write_file(root, "packages/vityo_runtime_config/Cargo.toml")
+        self._write_file(root, "packages/vityo_runtime_config/Cargo.lock")
+        self._write_file(root, "prototype/package.json", "{}")
         self._write_file(root, "prototype/package-lock.json", json.dumps({"lockfileVersion": 3}))
         self._write_file(root, "products/vityo_coding_agent/Cargo.toml")
-        self._write_file(root, "products/vityo_app/native/vityod/Cargo.toml")
+        self._write_file(root, "products/vityo_coding_agent/Cargo.lock")
         for script in self.gate.REQUIRED_GATE_SCRIPTS:
             self._write_file(root, script.as_posix(), "#!/usr/bin/env python3\n")
         for source in self.gate.REQUIRED_POLICY_SOURCES:
@@ -132,6 +136,26 @@ class SupplyChainGovernanceGateTest(unittest.TestCase):
 
         failures = [result for result in results if not result.ok and result.severity == "error"]
         self.assertEqual(failures, [])
+
+    def test_each_manifest_and_lock_is_required(self) -> None:
+        for directory in ("products/vityo_app", "products/vityo_coding_agent", "packages/vityo_runtime_config", "prototype"):
+            names = ("package.json", "package-lock.json") if directory == "prototype" else ("Cargo.toml", "Cargo.lock")
+            for name in names:
+                with self.subTest(directory=directory, name=name), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    self._write_minimal_tree(root)
+                    relative = f"{directory}/{name}"
+                    (root / relative).unlink()
+                    failures = {item.name for item in self.gate.check_policy_surfaces(root) if not item.ok}
+                    self.assertEqual(failures, {f"policy evidence file: {relative}"})
+
+    def test_present_pubspec_still_requires_its_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_minimal_tree(root)
+            self._write_file(root, "products/vityo_app/pubspec.yaml", "name: example\n")
+            failures = {item.name for item in self.gate.check_policy_surfaces(root) if not item.ok}
+            self.assertEqual(failures, {"policy evidence file: products/vityo_app/pubspec.lock"})
 
     def test_rust_notice_generator_sources_are_required(self) -> None:
         for source in self.gate.REQUIRED_POLICY_SOURCES:

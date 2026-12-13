@@ -83,6 +83,18 @@ class DependencyPolicyGateTest(unittest.TestCase):
         sections = {detail["package"]: detail["section"] for detail in details}
         self.assertEqual(sections["playwright-core"], "package.json.devDependencies")
 
+    def test_native_tree_needs_prototype_and_does_not_exempt_sdk_names_in_npm(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_policy_tree(root, "")
+            (root / "products/vityo_app/pubspec.yaml").unlink()
+            package = root / "prototype/package.json"
+            package.write_text('{"dependencies":{"async":"1"}}', encoding="utf-8")
+            self.assertEqual(self._run_gate_in(root)[2], ["async"])
+            package.unlink()
+            with self.assertRaises(self.gate.DependencyPolicyError):
+                self._run_gate_in(root)
+
     def test_unregistered_npm_dependency_fails(self) -> None:
         with tempfile.TemporaryDirectory(prefix="dependency-policy-", dir=REPO_ROOT) as tmp_name:
             root = Path(tmp_name)

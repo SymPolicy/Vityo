@@ -3,7 +3,7 @@
 **Purpose:** Define security and supply-chain rules across the Vityo IDE, the shared Agent protocol, and compatible Agent runtimes.
 
 **Owner:** Governance owner (`CODEOWNERS` → governance domain)
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-13
 
 ---
 
@@ -209,13 +209,12 @@ mutate editor state, retain an actionable permission, or leak raw stderr/runtime
 Dependabot is configured in `.github/dependabot.yml` for:
 
 - GitHub Actions workflows at `/`
-- Flutter/Dart `pub` dependencies at `/products/vityo_app`
-- Cargo dependencies at `/products/vityo_coding_agent` and `/products/vityo_app/native/vityod`
+- Cargo dependencies at `/products/vityo_app`, `/products/vityo_coding_agent` and `/packages/vityo_runtime_config`
 - npm prototype dependencies at `/prototype`
 
 Dependabot PRs are review inputs, not automatic policy approval. Dependency additions still require `DEPENDENCY-USAGE.md` license/source/usage evidence before merge.
 
-### 3.1 Flutter/Dart Dependencies
+### 3.1 Flutter/Dart Dependencies (if present)
 
 - All `pubspec.yaml` dependencies must be from `pub.dev` or verified Git sources.
 - `pubspec.lock` must be committed and reviewed on dependency changes.
@@ -234,8 +233,8 @@ Dependabot PRs are review inputs, not automatic policy approval. Dependency addi
 
 ### 3.4 Rust Dependencies
 
-- Commit and review each workspace's `Cargo.lock` with manifest changes; the Coding Agent and
-  `vityod` are separate Cargo workspaces.
+- Commit and review each workspace's `Cargo.lock` with manifest changes. The desktop app,
+  Coding Agent and shared runtime configuration each have a manifest and lockfile.
 - Register every direct external Cargo dependency in `DEPENDENCY-USAGE.md`, including workspace
   member, target-specific, development, and build dependencies. First-party path dependencies are
   governed by repository ownership and licensing, not third-party registration.
@@ -249,9 +248,9 @@ Dependabot PRs are review inputs, not automatic policy approval. Dependency addi
 ### 3.5 Dependency Registration Gate
 
 `scripts/dependency-policy-gate.py` enforces direct dependency registration for every dependency
-declared in the maintained Flutter/Dart, prototype npm, and Cargo workspace manifests. Cargo
+declared in the prototype npm and Cargo workspace manifests, plus any app pubspec present. Cargo
 metadata covers workspace members, target-specific, development, and build dependencies without
-expanding transitive packages. SDK dependencies are exempt without explicit registration. The
+expanding transitive packages. Dart SDK exemptions do not apply to npm or Cargo packages. The
 gate exits non-zero when a direct dependency is unregistered.
 
 CI must wire this gate through `.github/workflows/audit.yml` or `.github/workflows/repo-hygiene.yml`.

@@ -2,15 +2,17 @@
 
 **Purpose:** Record dependency authorization boundaries for `Vityo`.
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-13
 
 `Vityo` is an Apache-2.0 Rust/GPUI desktop application with an independent Rust Coding Agent workspace and a permanent JavaScript prototype source asset. The retired Flutter/Dart production client is archived outside the repository; Flutter and pub.dev packages are not active desktop-client dependencies.
 
-## Desktop Client Runtime Dependencies
+## Runtime Dependencies
+
+### Desktop Client
 
 Direct external dependencies declared by `products/vityo_app/Cargo.toml`:
 
-| Dependency | Manifest constraint | SPDX license | Source boundary | Usage boundary | Classification |
+| Dependency | Manifest constraint | SPDX license | Source Boundary | Usage Boundary | Classification |
 |---|---|---|---|---|---|
 | `gpui-pre` | =0.3.14 | Apache-2.0 | crates.io, imported as `gpui` | Native GPUI entity, rendering, input, window, menu, and application framework | Runtime |
 | `gpui-pre-platform` | =0.3.14 with `runtime_shaders`, `font-kit` | Apache-2.0 | crates.io, imported as `gpui_platform` | GPUI platform runtime and shader-backed native desktop integration | Runtime |
@@ -28,9 +30,15 @@ Direct external dependencies declared by `products/vityo_app/Cargo.toml`:
 | `libc` | ^0.2 | MIT OR Apache-2.0 | crates.io | Unix process, PTY, and platform integration | Runtime (Unix desktop) |
 | `windows-sys` | ^0.61 with explicit Win32 features | MIT OR Apache-2.0 | crates.io | Windows process, pipe, filesystem, job-object, memory, security, and threading APIs | Runtime (Windows desktop only) |
 
-| `gpui-pre-apple` | =0.3.14 with `font-kit`, `test-support` | Apache-2.0 | crates.io, imported as `gpui_apple` | macOS text rasterization and headless Metal regression tests | Development-only |
+### Shared Runtime Configuration
 
-## Coding Agent Runtime Dependencies
+`packages/vityo_runtime_config/Cargo.toml` uses the same crates.io `serde`
+and `serde_json` dependencies listed above to decode typed settings and
+validate JSON input in both processes. It maintains its own `Cargo.lock`.
+
+### Coding Agent
+
+The external packages in this table come from crates.io.
 
 Direct external dependencies declared by `products/vityo_coding_agent/Cargo.toml` remain governed separately because the Agent is an independent executable and must not become a desktop-client crate dependency:
 
@@ -53,9 +61,15 @@ Direct external dependencies declared by `products/vityo_coding_agent/Cargo.toml
 | `tokio-util` | ^0.7 | MIT | Structured cancellation tokens | Runtime |
 | `tracing` | ^0.1 | MIT | Structured credential-safe diagnostics | Runtime |
 | `uuid` | ^1.x | Apache-2.0 OR MIT | Opaque Agent session, request, and effect identifiers | Runtime |
-| `tempfile` | ^3 | MIT OR Apache-2.0 | Isolated deterministic test directories | Dev |
 
 Exact constraints and resolved versions are authoritative in `products/vityo_coding_agent/Cargo.toml` and `Cargo.lock`.
+
+## Dev Dependencies
+
+| Dependency | Manifest constraint | SPDX license | Source Boundary | Usage Boundary | Classification |
+|---|---|---|---|---|---|
+| `gpui-pre-apple` | =0.3.14 with `font-kit`, `test-support` | Apache-2.0 | crates.io, imported as `gpui_apple` | macOS text rasterization and headless Metal regression tests | Development-only |
+| `tempfile` | ^3 | MIT OR Apache-2.0 | crates.io | Isolated Coding Agent test directories | Dev |
 
 ## Protocol Schema Asset
 
