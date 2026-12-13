@@ -2,15 +2,42 @@
 
 **Purpose:** 冻结 `Vityo` 对 `pafio` workflow success payload 的 handoff 要求。
 
-**Last updated:** 2026-10-15
+**Last updated:** 2026-12-13
 
-## 1. Current Project Execution Payloads
+## 1. Pafio CLI and workflow payloads
 
-The local project route invokes `pafio --json check`, `pafio --json build`,
-`pafio --json run`, or `pafio --json test` with the selected manifest and
-explicit `--styio-bin`. The success envelope contains command metadata,
-`status`, and a `plan` object. Vityo consumes the returned `plan.path`,
-`plan.build_root`, `plan.artifact_dir`, and `plan.diag_dir`.
+### Explicit manifest selection in Pafio
+
+To target a project from outside its root, pass the path to its `pafio.toml`
+and the path to the Styio executable:
+
+```text
+pafio --json build --manifest-path <path> --styio-bin <binary>
+pafio --json run --manifest-path <path> --styio-bin <binary>
+pafio --json test --manifest-path <path> --styio-bin <binary>
+```
+
+`test` requires a test target. When `--styio-bin` is omitted, Pafio looks for
+`PAFIO_STYIO_BIN` and then `styio` on `PATH`. These are CLI examples, not
+workbench actions.
+
+### Current Vityo workbench
+
+The workbench exposes Run and Test. It checks for `pafio.toml` at the
+workspace root and uses that root as the child process's working directory.
+It invokes `pafio --json run --styio-bin <binary>` or
+`pafio --json test --styio-bin <binary>`, without `--manifest-path`.
+The workbench has no Build action or manifest selector.
+
+The native runner streams output, determines success from cancellation and
+process exit status, and may display a receipt or summary line. It does not
+decode `plan.*` or read the referenced files.
+
+### Machine contract for consumers
+
+The `workflow_success_payloads` envelope for `pafio --json check`, build,
+run and test includes command metadata, `status` and a `plan` object with
+`plan.path`, `plan.build_root`, `plan.artifact_dir` and `plan.diag_dir`.
 
 Three per-invocation paths anchor each run for consumers:
 
@@ -24,8 +51,7 @@ Three per-invocation paths anchor each run for consumers:
   observable pipeline publishes from.
 
 There is no required inline parsed receipt or runtime-event array in Pafio's
-success envelope. The existing Vityo receipt decoder remains the single
-receipt projection; Pafio keeps the compiler receipt opaque.
+success envelope. Pafio keeps the compiler receipt opaque.
 
 A stable `plan.cache_key` is cache identity, not output ownership. Each actual
 invocation allocates its own output directory. Consumers must follow returned
@@ -37,14 +63,15 @@ artifacts. A `planned` dry run does not supply an execution receipt.
 The ordinary non-JSON command route preserves child stdout for exact task
 result expectations. JSON mode supplies the workflow envelope rather than
 embedding captured child stdout. Process exit and structured payload status,
-not prose matching, determine production success. Static and runtime
-observation remain explicit opt-ins; retained-parent delta and
-`full_snapshot_required` / `parent_unreadable` are consumed through the existing
-snapshot and receipt contracts.
+not prose matching, are the contract for structured consumers. Static and
+runtime observation remain explicit opt-ins; retained-parent delta and
+`full_snapshot_required` / `parent_unreadable` belong to the snapshot and
+receipt contracts.
 
 ## 2. Stable JSON Success For Supporting Commands
 
-除 `workflow_success_payloads` 外，`Vityo` 当前还依赖这些 canonical CLI forms 的成功 JSON：
+These supporting commands also require stable success JSON for integration.
+They are not additional workbench actions:
 
 ```text
 pafio --json sync --manifest-path <path> ...
@@ -65,5 +92,5 @@ pafio --json publish --manifest-path <path> --registry <path-or-url>
 
 1. 不能只有 failure JSON；成功也必须有稳定机器输出。
 2. `check/build/run/test` consume the nested current workflow envelope described above.
-3. supporting commands 的成功 JSON 也必须稳定，因为 `Vityo` 已通过这些命令驱动 sync/vendor 与 pack/publish。
+3. supporting commands 的成功 JSON 也必须稳定。
 4. `Vityo` 不解析 prose stderr 来判断 workflow 是否成功。

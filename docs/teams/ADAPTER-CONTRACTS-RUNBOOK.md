@@ -135,11 +135,12 @@ envelopes, and left live tailing deferred. No `prototype/` change.
 
 ### Task-resource Consumer Checks
 
-Use the current [test catalog](../assets/workflow/TEST-CATALOG.md) for the
-production document/execution and observation cases. Pafio output ownership
-follows returned invocation paths; the existing receipt projection and
-snapshot/runtime consumers are authoritative. Good/error/repaired checks and
-missing-case rejection are permanent behavior checks, not static-anchor proof.
+Use the [test catalog](../assets/workflow/TEST-CATALOG.md) for execution and
+observation cases. Compare the [Pafio workflow contract](../external/for-pafio/Pafio-Workflow-Success-Payloads.md)
+with `run_pafio_command` and the workbench actions. Run and Test use the
+workspace root, not an explicit manifest. CLI support for build or `plan.*`
+does not prove that the workbench offers Build or reads those fields.
+Verify success, failure and recovery against the actual consumer.
 
 2026-10-12: Independent task-resource review restored canonical owner-path coverage
 and controller-owned current-result checks. The daemon control transport now

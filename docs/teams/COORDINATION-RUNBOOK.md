@@ -54,6 +54,7 @@ flowchart TB
    gating or execution-route changes require Module / Platform review.
 3. module manifest、capability matrix、平台 runner 或分发策略变更需要 Module / Platform review，并由 Adapter / Contracts 审核对上游 handoff 的影响。
 4. contract、schema、`external/for-styio/`、`external/for-pafio/` 变更需要 Adapter / Contracts review；任何消费这些合同的团队都要同步确认。
+   Pafio 工作流需分开核对上游 CLI 示例与工作台可触发的命令、工作目录及实际读取的字段。
 5. theme、字体、palette、布局系统或容器约束变更需要 Theme / UX review，并由对应消费团队确认不会破坏交互。
 6. docs 树结构、里程碑、history、review 和 repo hygiene 相关变更需要 Docs / Delivery review；若改动改变了某团队工作流，该团队也要共同 review。
 7. API compatibility、deprecation、security baseline、release checklist、CODEOWNERS 或 PR template 变化需要 Governance / Docs review；若影响 agent、module、adapter 或 architecture owner surface，对应团队必须追加 review。
