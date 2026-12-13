@@ -5,7 +5,7 @@
 **Owner:** IDE settings, profiles, theme, and personalization
 **File:** `docs/contracts/SettingsProfileThemePersonalization.md`  
 **Status:** Current  
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-13
 
 This owner contract supplies current facts to the [Vityo product requirements](../design/Vityo-Product-Spec.md)
 and [test catalog](../assets/workflow/TEST-CATALOG.md). Agent-runtime settings and model-provider configuration belong
@@ -68,7 +68,7 @@ to the separate Vityo Coding Agent delivery track.
 Vityo currently implements only domain-specific profiles such as shell, keybinding, launch, and
 test-run configuration. It has no general user/prompt profile store and no model-provider profile.
 `ProfileSyncAdapter` remains a design schema, not an implemented runtime service. Any future
-general profile must be provider-neutral and local-first; Agent prompt/model profiles remain
+general profile must be provider-neutral and local-only; Agent prompt/model profiles remain
 Agent-runtime owned.
 
 ### 6. Settings UI Surface
@@ -129,7 +129,6 @@ Agent-runtime owned.
 
 ### What This Contract Explicitly Does NOT Own
 
-- Cloud sync of settings/profile/theme (no sync service exists yet).
 - General user/prompt profile persistence and a runtime `ProfileSyncAdapter`.
 - Model-provider profiles, endpoints, credentials, prompt profiles, or fallback routes; those belong
   exclusively to the connected Agent runtime.
@@ -242,7 +241,6 @@ LogRedactor (redacts secret-like patterns in all output paths)
 
 | Gap | Owner | Reason | Recovery |
 |-----|-------|--------|----------|
-| Cloud sync of settings/theme | No owner | No sync service exists | Add sync adapter contract |
 | Theme live preview in settings | `vityo.theme-override` | Applies on save only | Add `onPreviewThemeOverride` callback |
 | Dark theme support | `VityoTheme` | Only `light()` exists | Add `VityoTheme.dark()` |
 | Global (user-scoped) settings | `environment.configuration` | All settings workspace-scoped | Add `FoundationResourceScope.user` variant |

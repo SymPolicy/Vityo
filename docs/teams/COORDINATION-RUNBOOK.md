@@ -2,7 +2,7 @@
 
 **Purpose:** 提供 `Vityo` 的日常协调入口；显式维护团队 ownership、review routing、升级路径和 checkpoint 纪律，但不替代产品规格、系统架构或 adapter 合同 SSOT。
 
-**Last updated:** 2026-10-02
+**Last updated:** 2026-12-13
 
 ## Mission
 
@@ -45,6 +45,8 @@ flowchart TB
 | Theme / UX | [THEME-UX-RUNBOOK.md](./THEME-UX-RUNBOOK.md) | theme system, visual tokens, style layers, UX guardrails | palette/font/theme preset、layout system、overflow rule、visual hierarchy change |
 
 ## Review Matrix
+
+能力说明必须按可复核的本地行为和验收条件组织。更新能力矩阵时同步检查索引与设计引用，不将未交付能力描述为已实现。
 
 1. 编辑器主线或源码保真相关变更需要 Shell / Editor review；若消费了新 payload 或 schema，Adapter / Contracts 也必须 review。
 2. Runtime, debug, or Agent Workbench behavior changes require Runtime / Agent Client review. Agent

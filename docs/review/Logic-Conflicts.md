@@ -2,13 +2,13 @@
 
 **Purpose:** Record Vityo product and architecture conflicts and route accepted conclusions to their owning ADR.
 
-**Last updated:** 2026-07-30
+**Last updated:** 2026-12-13
 
 ## 1. 平台执行限制
 
 | ID | Topic | Status | Risk | Next Step |
 |----|-------|--------|------|-----------|
-| LC-001 | iOS 无法按桌面同等方式承诺 unrestricted 本地 JIT | Resolved | 已通过“iOS 仅提供云执行入口、不挂载本地编译模块”解决产品承诺冲突 | 由 ADR-0004 和 M8 执行，不再作为开放冲突。 |
+| LC-001 | 平台执行能力不同 | Resolved | 只展示宿主支持的执行入口，不承诺任意本地 JIT。 | 参见 ADR-0004。 |
 | LC-002 | Android 本地运行的打包尺寸与性能预算未定 | Resolved | 当前接受“Android 本地运行模块预算目标 `<= 50 MB`”作为产品约束 | 在实现期把该预算转成构建与分发门禁。 |
 
 ## 2. 编辑器复杂度
@@ -29,7 +29,7 @@
 
 | ID | Topic | Status | Risk | Next Step |
 |----|-------|--------|------|-----------|
-| LC-008 | Privacy boundary for profile, prompt, and provider configuration | Resolved | A future provider-neutral Vityo ProfileSync remains optional and local-first when absent. Model/provider credentials and prompt-runtime configuration belong to the Agent runtime and must not be synchronized as IDE-owned state. No general IDE profile runtime is currently claimed. | ADR-0019 supersedes the IDE-provider portion of ADR-0013; only the future provider-neutral ProfileSync schema remains. |
+| LC-008 | Preference and credential boundaries | Resolved | Local IDE preferences exclude Agent settings and credentials. | See ADR-0013 and ADR-0019. |
 | LC-009 | 模块热更新的分发与平台合规边界未定 | Resolved | 已接受“iOS 为唯一受 App Store 审核限制且最后上线的平台；其它平台自分发；任何不满足 iOS 边界的模块通过 capability matrix 排除在 iOS 外” | 由 ADR-0014、M8、M9 执行。 |
 
 ## 5. 当前裁决优先级

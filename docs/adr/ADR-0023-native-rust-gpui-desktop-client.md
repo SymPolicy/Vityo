@@ -1,5 +1,9 @@
 # ADR-0023: Native Rust GPUI Desktop Client
 
+**Purpose:** Record the native desktop architecture and the ownership of editor, workspace and runtime state.
+
+**Last updated:** 2026-12-13
+
 **Status:** Accepted
 
 **Date:** 2026-11-29

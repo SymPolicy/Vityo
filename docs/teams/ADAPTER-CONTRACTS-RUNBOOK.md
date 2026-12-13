@@ -29,6 +29,8 @@ Key SSOTs:
 
 ## Daily Workflow
 
+配置合同只记录本地偏好和已发布的接口。检查配置样例不包含凭据或 Agent 私有状态，并在集成概览中区分已交付接口与实现细节。
+
 Maintained contracts trace to the product specification, architecture decisions, and
 test catalog. Transient external execution plans are not repository contract sources
 or required inputs to validation.

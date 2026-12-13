@@ -2,7 +2,7 @@
 
 **Purpose:** Define the minimum interaction quality baseline that Vityo must maintain to be a credible modern IDE. These are not aspirational targets — they are gated requirements.
 
-**Last updated:** 2026-07-30
+**Last updated:** 2026-12-13
 
 **Status:** Active quality baseline
 
@@ -200,6 +200,6 @@ Every surface must respond to theme changes:
 ## 10. References
 
 - [Vityo-Product-Spec.md](./Vityo-Product-Spec.md) — Product invariants including no-overflow rule
-- [Vityo-IDE-Benchmark-Matrix.md](./Vityo-IDE-Benchmark-Matrix.md) — Performance/interaction benchmark rows
+- [Vityo-IDE-Benchmark-Matrix.md](./Vityo-IDE-Benchmark-Matrix.md) — Performance and interaction acceptance criteria
 - [Vityo-IDE-Capability-Maturity.md](./Vityo-IDE-Capability-Maturity.md) — Maturity assessment for interaction capabilities
 - [../specs/HANDWRITTEN-WEB-IDE-ENGINEERING-HANDBOOK.md](../specs/HANDWRITTEN-WEB-IDE-ENGINEERING-HANDBOOK.md) — Prototype interaction design decisions

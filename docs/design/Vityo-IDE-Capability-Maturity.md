@@ -1,8 +1,8 @@
 # Vityo Capability Maturity Model
 
-**Purpose:** Define Vityo's own capability maturity levels. Each capability is assessed against Vityo's product trajectory, not against a competitor's feature list. "Like VSCode" or "like JetBrains" is never a maturity level.
+**Purpose:** Assess IDE capabilities against observable Vityo behavior and repeatable checks.
 
-**Last updated:** 2026-07-31
+**Last updated:** 2026-12-13
 
 **Status:** Active maturity tracking
 
@@ -209,6 +209,6 @@ Never claim a level without the corresponding verification evidence.
 
 ## 5. References
 
-- [Vityo-IDE-Benchmark-Matrix.md](./Vityo-IDE-Benchmark-Matrix.md) — IDE benchmark mapping
+- [Vityo-IDE-Benchmark-Matrix.md](./Vityo-IDE-Benchmark-Matrix.md) — First-party capability acceptance criteria
 - [Vityo-Product-Spec.md](./Vityo-Product-Spec.md) — Product SSOT
 - [Vityo-Implementation-Gaps.md](./Vityo-Implementation-Gaps.md) — Active gap register

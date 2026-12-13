@@ -2,7 +2,7 @@
 
 **Purpose:** Record accepted, planned, and deferred dependencies across the Vityo IDE and its first-party companion Agent runtime.
 
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-13
 
 ## 1. 已接受依赖
 
@@ -51,27 +51,7 @@ selections and deterministic fixtures do not establish live provider acceptance.
 2. 不把第三方产品品牌名直接作为默认 UI 标签，即使对应调色思路来自开源社区主题。
 3. 色值本身视为功能性配置数据；风险控制重点放在字体许可和用户可见命名上，而不是十六进制数值本身。
 
-## 2. 计划中但未冻结
-
-| Dependency / Service | Status | Intended Role | Blocking Question |
-|----------------------|--------|---------------|-------------------|
-| 图布局引擎 | Planned | 底部运行可视图的自动布局 | 选择 Flutter 原生实现还是引入外部库未定。 |
-| 云容器执行平面 | Planned | iOS 与远程工作区执行后端 | 资源调度、计费与沙箱边界待定。 |
-| 本地 AI 模型运行时 | Planned | 移动端输入预测 agent / 本地 coding agent | 模型大小、授权与设备门槛待定。 |
-| 模块分发与更新服务 | Planned | 模块下载、筛选、staged update | 平台分发、签名和缓存策略待定。 |
-| OpenAI-compatible provider endpoint | Selected adapter boundary; no live endpoint selected | Configurable chat completion provider for the Coding Agent | Provider endpoint/model are Agent-owned configuration; no endpoint or account is bundled. Deterministic transport fixtures are engineering checks; live service behavior is not claimed. |
-| OpenRouter provider | Planned prelaunch candidate, Agent runtime only | Optional Coding Agent provider | Connect through an Agent-runtime adapter; never hardcode it in Vityo. |
-| Profile sync service | Planned | prompt / profile 的可选云同步组件 | 未挂载时必须保持 local-only。 |
-
-## 3. 明确暂缓
-
-| Dependency | Status | Reason |
-|------------|--------|--------|
-| Qt / Qt Quick | Deferred | 当前已决定 Flutter 为主前端。 |
-| Electron | Rejected | 不符合项目对原生显示与非 Chromium 主路径的要求。 |
-| Tauri 作为主 UI 路线 | Rejected | 仍以 WebView 为主，不符合当前架构目标。 |
-
-## 4. 维护规则
+## 2. 维护规则
 
 1. 引入新的长期依赖前先更新本文件。
 2. 若依赖会影响平台策略、打包、许可或运行时模型，应新增 ADR。

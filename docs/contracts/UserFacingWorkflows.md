@@ -1,7 +1,8 @@
 # User Facing Workflows Contract
 
+**Purpose:** Map user-facing workflows to their owning artifacts, observable behavior and validation requirements.
 
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-13
 **Requirement traceability:** [Product requirements](../design/Vityo-Product-Spec.md)
 and [registered validation](../assets/workflow/TEST-CATALOG.md)
 

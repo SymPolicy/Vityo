@@ -1,7 +1,7 @@
 # Service Layer
 
 **Purpose:** Document the `docs/design/service/` collection scope, ownership, and maintenance rules.
-**Last updated:** 2026-05-17
+**Last updated:** 2026-12-13
 
 Service Layer only exposes directories that can provide callable services to upper layers.
 
@@ -22,28 +22,14 @@ docs/design/service/
     README.md
 ```
 
-Corresponding implementation target:
-
-```text
-products/vityo_app/lib/src/view_ide/service/
-  styio_language_service/
-    connector/
-    adapter/
-    result_cache/
-    fixture_confidence/
-  user_service/
-    local_profile/
-    optional_login/
-    profile_sync_adapter/
-    session_state/
-```
+These are design boundaries, not a list of required runtime directories.
 
 ## 2. Top-Level Services
 
 | Service directory | Direct upper-layer service | Notes |
 |---|---|---|
 | `styio-language-service/` | Syntax validation, diagnostics, completion, hover, semantic tokens, definition/references, rename facts, code actions, and language snapshots. | Styio owns language truth; Vityo owns service connection, binding, adaptation, freshness, and product consumption. |
-| `user-service/` | Local profile, optional login, optional profile sync, account/session status, and privacy boundary status. | Optional service. Local IDE use must work without login or cloud sync. |
+| `user-service/` | Local preference and privacy boundaries. | Local IDE use does not require login. |
 
 ## 3. Disallowed Root Directories
 
