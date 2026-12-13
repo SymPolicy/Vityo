@@ -2,7 +2,7 @@
 
 **Purpose:** 提供 module host、platform capability、六端 runner 与分发路径的日常维护入口。
 
-**Last updated:** 2026-07-30
+**Last updated:** 2026-12-13
 
 ## Mission
 
@@ -12,49 +12,32 @@
 
 Primary paths:
 
-1. `products/vityo_app/lib/src/view_ide/module_host/`
-2. `products/vityo_app/lib/src/view_ide/module_host/`
-3. `products/vityo_app/lib/src/platform/`
-   - `browser_virtual_file_system_provider.dart` — browser virtual FS provider (Web target)
-   - `file_system_operation_result.dart` — structured file system operation result type
-   - `file_system_provider.dart` — file system provider abstract contract
-   - `memory_file_system_provider.dart` — in-memory FS provider for testing
-3. `products/vityo_app/assets/module_manifests/`
-4. `products/vityo_app/lib/src/view_ide/module_host/module_manifest_security.dart`
-5. `products/vityo_app/assets/capability_matrices/`
-6. `products/vityo_app/android/`
-7. `products/vityo_app/ios/`
-8. `products/vityo_app/linux/`
-9. `products/vityo_app/macos/`
-10. `products/vityo_app/windows/`
-11. `products/vityo_app/web/`
-13. `docs/specs/DISTRIBUTION-CHANNEL-POLICY-SCHEMA.md`
+1. `products/vityo_app/crates/vityo-app/`：原生桌面入口。
+2. `products/vityo_app/crates/vityo-kernel/`：持久化、修订与事务约束。
+3. `products/vityo_app/crates/vityo-workspace/`：工作区作用域和文件服务。
+4. `packaging/`：桌面构建与分发。
+5. `docs/specs/DISTRIBUTION-CHANNEL-POLICY-SCHEMA.md`
 
 Key SSOTs:
 
 1. `系统架构 -> ../design/Vityo-System-Architecture.md`
 2. `仓库边界 -> ../specs/REPOSITORY-MAP.md`
-3. `活跃缺口登记 -> ../design/Vityo-Implementation-Gaps.md`
+3. [运行时配置](../specs/RUNTIME-CONFIG.md)
 
 ## Daily Workflow
 
-1. 变更前先确认属于 module lifecycle、platform gating 还是 runner/config 层。
-2. 任何 iOS 执行路径变更都必须先回看平台约束，不得暗示任意本地 JIT。
-3. manifest、capability matrix 和对应平台可见性逻辑要一起改，不允许单边漂移。
-4. 若 distribution 或 install/unmount 语义变化，同时检查 schema、里程碑和测试目录。
-5. `module_lifecycle.dart` 只表达最小 lifecycle plan：mount、leave unmounted、uninstall reclaim 和 blocked core-module uninstall；不要在本轮扩展到真实 staged package update 或远程 module registry。
-6. 平台支持、可见性和默认挂载必须来自 manifest/capability rule，不允许用 UI 层临时判断替代 module rule。
-7. module manifest security 必须在 activation 前完成 schema、permission、capability 和 trust 检查；未知 privileged capability 默认拒绝，不允许由 UI 层临时放行。
-
-8. Browser and memory file-system provider changes must preserve lexical path/URI behavior across Web, Linux, macOS, and Windows; update Windows path tests when provider normalization, separators, or URI handling changes.
-9. Module package store changes must keep the public `src/module_host/` entrypoint and the IDE-owned `src/view_ide/module_host/` implementation in sync; update package-store persistence, validation, and rollback tests together.
-10. Flutter platform bootstrap script changes must preserve Windows host, WSL Debian, and Docker Linux behavior, including executable bits, LF line endings, and explicit toolchain path overrides.
-11. The `agent.surface.basic` capability matrix describes where the Agent Workbench can connect to Vityo Coding Agent or another compatible Agent through the versioned protocol. It must not imply that Vityo owns or directly connects to a model provider.
-12. The `agent.surface.basic` module manifest is the protocol-only Agent Workbench module contract: it may contribute Agent Client, collaboration-projection, and workspace-transaction capabilities, but must not restore model-provider adapters, profile injection, or an IDE-owned tool loop.
+1. 修改 `ide.workspace` 时分别验证文件字节数、目录条目数和监听事件数。资源限额不能扩大已授权的工作区范围。
+2. 用 `runtime_config_hot_reload` 验证同一文件服务的连续操作：超限写入被拒绝，放宽上限后成功；
+   含未知键的配置保留最近有效快照，删除配置文件则恢复内置默认值。
+3. 修改 `ide.kernel` 时检查事务、工作区与文档标识符以及插入文本和结果缓冲区的字节上限。
+   `busyTimeoutMs` 在打开数据库连接时生效；验证新值时新建连接，不要中断正在进行的事务。
+4. 修改平台或模块能力时，在激活前检查 manifest、权限、信任和平台可用性。未知特权默认拒绝；
+   模块不能通过 UI 绕过检查，也不能把提供方凭据或工具循环引入 IDE。
+5. 分发变更需同步核对打包清单、安装和回滚行为。记录实际测试的平台，不从桌面结果推断移动端能力。
 
 ## Change Classes
 
-1. Small: 局部 capability/filter 修正或 runner 配置调整。跑 Flutter 最小验证。
+1. Small: 局部 capability/filter 修正或 runner 配置调整。跑对应 crate 的定向测试。
 2. Medium: manifest 字段、module lifecycle、平台可见性、uninstall reclaim 标志或分发策略变化。补 schema 和测试目录映射。
 3. High: iOS/Android/desktop 执行路线、模块安装卸载语义、staged update 语义或 distribution policy 变化。走协调 review。
 
@@ -63,8 +46,8 @@ Key SSOTs:
 Minimum:
 
 ```bash
-cd products/vityo_app && flutter analyze && flutter test
-cd products/vityo_app && flutter test test/module_package_store_test.dart
+cargo test --locked --manifest-path products/vityo_app/Cargo.toml -p vityo-workspace --test runtime_config_hot_reload
+cargo test --locked --manifest-path products/vityo_app/Cargo.toml -p vityo-kernel
 python3 scripts/check-linux-packaging-gate.py
 python3 scripts/check_security_baseline.py
 python3 scripts/repo-hygiene-gate.py --mode tracked

@@ -2,7 +2,7 @@
 
 **Purpose:** 提供 adapter 合同、integration 层以及上游 `styio` / `pafio` handoff 文档的日常维护入口。
 
-**Last updated:** 2026-10-12
+**Last updated:** 2026-12-13
 
 ## Mission
 
@@ -12,14 +12,8 @@
 
 Primary paths:
 
-1. `products/vityo_app/lib/src/view_ide/backend_toolchain/`
-   - `graph_algorithm.dart` — graph DAG, topological sort, Tarjan SCC algorithms
-   - `graph_hash.dart` — incremental graph hash computation
-   - `toolchain_provenance_guard.dart` — SHA-256 verification, signature policy, endpoint allowlist
-   - `workspace_graph_adapter.dart` — workspace graph adapter contract
-   - `workspace_graph_builder.dart` — immutable workspace graph builder
-   - `workspace_graph_snapshot.dart` — immutable workspace graph snapshot model
-2. `products/vityo_app/lib/src/view_ide/backend_toolchain/`
+1. `products/vityo_app/crates/vityo-core/src/toolchain.rs`：外部工具探测与执行。
+2. `products/vityo_app/crates/vityo-agent-host/src/acp.rs`：ACP 会话、消息与事件队列。
 3. `docs/contracts/`
 4. `docs/external/for-styio/`
 5. `docs/external/for-pafio/`
@@ -43,14 +37,14 @@ or required inputs to validation.
 2. 合同变化先改 `docs/contracts/` 或对应 schema，再改消费层和测试目录映射。
 3. 上游缺能力时，把缺口记在 `external/for-styio/` 或 `external/for-pafio/`，不要直接在前端层静默降级产品语义。
 4. 若 contract 与既有计划或实现冲突，先显式指出冲突，再改文档和代码。
-5. `view_ide/backend_toolchain/` 是 IDE 后端工具链边界；跨产品消息只通过 `vityo_agent_protocol`，不得新增隐式解析或路由。
+5. `vityo-core/src/toolchain.rs` 是 IDE 后端工具链边界；跨产品消息只通过 `vityo_agent_protocol`，不得新增隐式解析或路由。
 6. integration 层的卫生修复如果改变了 workflow selection、runtime event replay 或 overlay 文件系统枚举覆盖，也要同步记录到本 runbook 或对应合同文档，避免代码表面和交接说明漂移。
 7. 对 manifest section、target kind、dependency source kind、toolchain source 这类离散 wire value，优先使用共享映射表或 enum helper，不要在多个 parser/adapter 里复制字符串判断。
 8. 对 blocked-result、missing-binary、cloud-only fallback 这类 adapter 返回值，优先收成共享 helper，避免 execution / toolchain / runtime adapters 各自维护一份近似但会漂移的消息和状态。
 9. project graph、dependency source、deployment 和 toolchain state 都必须通过 published payload / adapter contract 进入前端，不允许读 `pafio` 私有目录或解析 human stderr。
 10. `LanguageServiceAdapter` 的 symbol / reference / definition / rename 字段属于编辑器核心合同；本地 token-derived fallback 可以先实现体验，但 adapter handoff 必须保留 declaration range、usage range、declaration-vs-usage 标记、`unresolved-reference` range 和 rename `TextEdit` 计划，不能退化成纯字符串搜索或前端静默改写。
 11. Adapter contract changes must update the final owner path and keep `python3 scripts/check_product_line_boundaries.py` passing.
-12. `ProjectGraphSnapshot` 字段来源置信度与 owner-adapter schema 属于 adapter 合同字段；变更时必须同步 `docs/contracts/`、对应 Dart model、focused adapter tests、agent/UI 消费说明，不能只改文档或只改代码。
+12. `ProjectGraphSnapshot` 字段来源置信度与 owner-adapter schema 属于 adapter 合同字段；变更时必须同步 `docs/contracts/`、对应 Rust model、focused adapter tests、agent/UI 消费说明，不能只改文档或只改代码。
 13. Local ownership is fixed: Pafio metadata and workflow JSON provide project
     facts, and Styio machine contracts provide compiler and language facts.
     No adapter may reconstruct one owner's facts from another owner's private
@@ -59,11 +53,13 @@ or required inputs to validation.
 15. The IDE-side provider/controller migration is complete. Agent plans, permissions, workspace
     proposals, and receipts cross only `packages/vityo_agent_protocol`; removed provider profiles,
     tool dispatchers, policy stores, and contribution kinds are not adapter aliases.
-16. Desktop Agent integration is daemon-owned: Flutter uses `AgentClientRegistry` and
-    `VityodMcpGateway` only as typed projections, while `vityod-agent-host` owns ACP process/session
-    supervision and MCP authority. Do not restore Dart process supervisors, root registries,
-    context-export hosts, or tool-policy compatibility adapters.
-17. Interactive Flow Hero consumes revision-bound Styio semantic flow facts and source-edit
+16. 原生客户端通过 `vityo-agent-host` 监督 ACP 子进程。按[运行时配置合同](../specs/RUNTIME-CONFIG.md)
+    核对 `ide.agentHost.pollBatchMessages`（每次取出的完整消息数），不要将其当成字节数。
+    单条消息与缓冲区分别受 `maximumMessageBytes` 和 `maximumBufferedBytes` 约束。
+    调整上限时同时验证两端，覆盖超限拒绝与下一批消息仍能取出的场景。
+17. 工具探测按 `ide.toolchain.probeOutputBytes` 限制输出，按 `probeReadChunkBytes` 分块读取。
+    `executionPollIntervalMs` 只控制轮询间隔，不是执行期限。不要因轮询未得到新输出而重启命令。
+18. Interactive Flow Hero consumes revision-bound Styio semantic flow facts and source-edit
     proposals through the language-service boundary. Pafio metadata is not program data flow.
     Source transactions remain authoritative through rewire validation, rejection, cancellation,
     undo, and stale-result handling. These are selected targets in ADR-0020, not implemented
@@ -80,7 +76,7 @@ or required inputs to validation.
 Minimum:
 
 ```bash
-cd products/vityo_app && flutter analyze && flutter test
+cargo test --locked --manifest-path products/vityo_app/Cargo.toml -p vityo-core -p vityo-agent-host
 python3 scripts/check_product_line_boundaries.py
 python3 scripts/repo-hygiene-gate.py --mode tracked
 ```

@@ -2,7 +2,7 @@
 
 **Purpose:** Define the Coding Agent runtime owner's responsibilities, owned paths, review checklist, and required gates. Enforce credential safety, permission audit, patch workflow, and journal/audit compliance.
 
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-13
 
 ## Mission
 
@@ -34,7 +34,8 @@ Primary paths:
 1. `products/vityo_coding_agent/src/` — Rust runtime, ACP host, tool/policy implementations, and application composition.
 2. `products/vityo_coding_agent/Cargo.toml` and `Cargo.lock` — Rust runtime and dependency boundary.
 3. `packages/vityo_agent_protocol/` — shared wire contract and Dart client binding, not Agent implementation.
-4. `docs/teams/AGENT-RUNTIME-RUNBOOK.md`
+4. `packages/vityo_runtime_config/` — shared operational policy; Agent settings live under `codingAgent`.
+5. `docs/teams/AGENT-RUNTIME-RUNBOOK.md`
 
 The production ACP host supports standard file and terminal operations and the correlated
 `_vityo.dev/workspace-change-proposal` review extension. It rejects non-empty `mcpServers` on
@@ -45,9 +46,9 @@ Architecture decisions remain owned by [the Agent architecture SSOT](../design/V
 
 IDE Agent Client and Workbench paths are review dependencies, not Agent-runtime-owned surfaces:
 
-1. `products/vityo_app/lib/src/ide/agent_client/`
-2. `products/vityo_app/lib/src/ide/workbench/agent_collaboration/`
-3. `products/vityo_app/lib/src/presentation/agent_workbench/`
+1. `products/vityo_app/crates/vityo-agent-host/`
+2. `products/vityo_app/crates/vityo-core/src/agent.rs`
+3. `products/vityo_app/crates/vityo-workbench/`
 
 Key SSOTs:
 1. `Agent architecture -> ../design/Vityo-Agent-Native-IDE-Architecture.md`
@@ -64,6 +65,16 @@ Key SSOTs:
 6. Verify tool calls create journal entries with permission level, timestamp, and outcome.
 7. Verify permission model changes fail closed for unknown values and remain compatible with module-contributed tools.
 8. Verify security-sensitive changes pass the sandbox/security baseline gate.
+9. Keep `packages/vityo_runtime_config/runtime.example.json` aligned with the validated
+   [runtime configuration](../specs/RUNTIME-CONFIG.md). The first-party child receives
+   the absolute `VITYO_RUNTIME_CONFIG` path after the host clears its environment.
+   Neither the workspace nor a provider credential is a configuration fallback.
+10. When adjusting `codingAgent.operations`, `sessions`, `orchestration` or `provider`,
+    verify that a suspended turn resumes with its original snapshot. Start another
+    operation to exercise the replacement policy. A rejected reload must retain the
+    last valid policy without printing the rejected document.
+11. `ide.modelDefaults` seeds new provider profiles. Reloading must not rewrite an existing
+    profile or replace its `secretRef`. Keep authentication in the platform credential store.
 
 ## Change Classes
 
@@ -80,11 +91,9 @@ python3 scripts/vityo_quality.py --product coding-agent --suite full
 python3 scripts/check_security_baseline.py
 ```
 
-`python3 scripts/vityo.py test` is the canonical contributor path. It collects instrumented locked
-workspace coverage for the Coding Agent and daemon, runs the Rust Agent requirement suite, all
-registered portable IDE suites, Flutter tests, and required pinned Styio fixtures. The `coverage`
-stage evaluates those saved reports without rerunning suites. IDE consumer changes also require
-focused Flutter/client and daemon-protocol tests; a Rust-only test does not prove host wiring.
+For shared policy changes, run `cargo test --locked --manifest-path packages/vityo_runtime_config/Cargo.toml`.
+The `operation` integration test exercises suspended turns. For IDE launch or protocol changes,
+also test `vityo-agent-host`; a configuration-library test alone cannot prove host wiring.
 
 ## Cross-Team Dependencies
 

@@ -2,11 +2,12 @@
 
 **Purpose:** Define the architecture domain owner's responsibilities, owned paths, review checklist, and required gates for Vityo system architecture governance.
 
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-13
 
 ## Mission
 
-Own the overall Styio system architecture: layer boundaries, import rules, adapter contract schemas, architecture alignment with mainstream IDE patterns, architecture decision records (ADRs), and the implemented-decision summary. Enforce that `view_ide` does not import Flutter presentation, Coding Agent stays independent of IDE/Flutter implementation, and cross-product messages use the shared protocol.
+Keep GPUI presentation out of backend crates and the independent Coding Agent.
+Review crate dependencies, shared protocols, architecture decisions and adapter schemas.
 
 ## Owned Surface
 
@@ -22,6 +23,7 @@ Primary paths:
 9. `CODEOWNERS`
 10. `scripts/check_architecture_boundaries.py`
 11. `scripts/check_product_line_boundaries.py`
+12. `packages/vityo_runtime_config/` and its consumers in `products/vityo_app/crates/`
 
 Key SSOTs:
 1. `架构对齐 -> ../design/Vityo-Mainstream-Architecture-Alignment.md`
@@ -33,15 +35,19 @@ Key SSOTs:
 
 ## Daily Workflow
 
-Flow Hero consumes the registered Agent operation/lifecycle contract, platform launch-path
-facade, workspace document contract, and platform workspace-store factory. Concrete
-platform adapters stay behind that factory; transaction failures live in the public
-document contract. Those entrypoints retain ownership in the IDE/daemon layers;
-their registration does not allow arbitrary IDE implementation imports or Agent runtime
-ownership in presentation.
+Review [runtime configuration](../specs/RUNTIME-CONFIG.md) as a shared Rust library, not a
+shared process. Each process loads its own immutable snapshot. Nested calls must keep
+the outer operation's policy. Neither product may link the other to obtain settings.
+
+In `vityo-core/src/language.rs`, check `ide.language.jsonrpcHeaderBytes` separately from
+`jsonrpcFrameBytes`. These bounds do not change JSON-RPC methods or wire versions.
+In `vityo-workbench`, verify that both quick-open paths use `ide.ui.quickOpenResults`
+and that `agentPollIntervalMs` controls polling, not the lifetime of a running job.
+Use `runtime_policy` to check that new jobs use updated limits while an existing job
+keeps its output buffer size.
 
 1. Review PRs touching architecture-owned paths against the review checklist.
-2. Run `python3 scripts/check_architecture_boundaries.py` on any `view_ide` / `view_render` changes.
+2. Run `python3 scripts/check_architecture_boundaries.py` on any backend or GPUI crate changes.
 3. Ensure new public models have schemaVersion fields.
 4. Ensure new adapter payloads have capabilities maps and unknown field tolerance.
 5. Verify no competitor brand names enter UI-visible strings.
@@ -54,7 +60,7 @@ ownership in presentation.
 
 ## Change Classes
 
-1. Small: New model/contract in existing domain, minor doc update. Run architecture boundary gate and flutter analyze.
+1. Small: New model/contract in existing domain, minor doc update. Run architecture boundary gate and focused crate tests.
 2. Medium: New architecture doc, new ADR, implemented-decision summary update, new governance rule, layer boundary adjustment. Run full gate suite plus docs gate.
 3. High: Layer boundary redefinition, major schema version bump, breaking contract change. Requires ADR or implemented-decision replacement, team review, and migration guide.
 
@@ -66,7 +72,7 @@ python3 scripts/check_architecture_boundaries.py
 python3 scripts/check_product_line_boundaries.py
 python3 scripts/ide-product-parity-gate.py
 python3 scripts/vityo-product-gate.py --mode checkpoint
-cd products/vityo_app && flutter analyze
+cargo test --locked --manifest-path products/vityo_app/Cargo.toml -p vityo-core --test runtime_policy
 python3 scripts/repo-hygiene-gate.py --mode tracked
 ```
 
@@ -75,7 +81,7 @@ python3 scripts/repo-hygiene-gate.py --mode tracked
 1. Agent team must review agent architecture changes.
 2. Module team must review extension/contribution model changes.
 3. Adapter contracts team must review protocol and capability negotiation changes.
-4. Editor/shell team must review view_ide/view_render boundary changes.
+4. Editor/shell team must review backend/presentation boundary changes.
 5. Governance team must review security and API compatibility changes.
 
 ## Handoff / Recovery
