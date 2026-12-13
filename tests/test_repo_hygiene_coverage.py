@@ -145,7 +145,7 @@ class RepoHygieneCoverageTest(unittest.TestCase):
             self.gate.REPO_ROOT = root
             self.gate.REQUIRED_DOC_REFERENCES = {Path("docs/README.md"): ("scripts/docs-index.py",)}
             self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = {Path("README.md"): "# Vityo"}
-            self.gate.REQUIRED_PROJECT_BRAND_METADATA = {Path("pubspec.yaml"): ("name: vityo_app", "description: Vityo")}
+            self.gate.REQUIRED_PROJECT_BRAND_METADATA = {Path("Cargo.toml"): ("name = vityo-app", "description = Vityo")}
             try:
                 self.assertEqual(self.gate.check_gitignore(), [".gitignore is missing"])
                 (root / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
@@ -164,11 +164,11 @@ class RepoHygieneCoverageTest(unittest.TestCase):
                     self.gate.check_project_branding(),
                     [
                         "required project branding file is missing: README.md",
-                        "required project metadata file is missing: pubspec.yaml",
+                        "required project metadata file is missing: Cargo.toml",
                     ],
                 )
                 (root / "README.md").write_text("# Wrong\n", encoding="utf-8")
-                (root / "pubspec.yaml").write_text("name: other\n", encoding="utf-8")
+                (root / "Cargo.toml").write_text("name = other\n", encoding="utf-8")
                 branding_errors = self.gate.check_project_branding()
             finally:
                 self.gate.REPO_ROOT = original_root
@@ -178,59 +178,14 @@ class RepoHygieneCoverageTest(unittest.TestCase):
 
         joined = "\n".join(branding_errors)
         self.assertIn("README.md must use project heading: # Vityo", joined)
-        self.assertIn("pubspec.yaml must use project metadata marker: name: vityo_app", joined)
-        self.assertIn("pubspec.yaml must use project metadata marker: description: Vityo", joined)
+        self.assertIn("Cargo.toml must use project metadata marker: name = vityo-app", joined)
+        self.assertIn("Cargo.toml must use project metadata marker: description = Vityo", joined)
 
-    def test_view_and_facade_checks_report_missing_and_invalid_layouts(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="repo-hygiene-", dir=REPO_ROOT) as tmp_name:
-            root = Path(tmp_name)
-            original_root = self.gate.REPO_ROOT
-            original_view_ide = self.gate.VIEW_IDE_ROOT
-            original_view_render = self.gate.VIEW_RENDER_ROOT
-            original_command = self.gate.LEGACY_COMMANDS_ROOT
-            original_language = self.gate.VIEW_IDE_LANGUAGE_ROOT
-            original_editor = self.gate.VIEW_IDE_EDITOR_ROOT
-            self.gate.REPO_ROOT = root
-            self.gate.VIEW_IDE_ROOT = root / "view_ide"
-            self.gate.VIEW_RENDER_ROOT = root / "view_render"
-            self.gate.LEGACY_COMMANDS_ROOT = root / "legacy_commands"
-            self.gate.VIEW_IDE_LANGUAGE_ROOT = root / "view_ide/language"
-            self.gate.VIEW_IDE_EDITOR_ROOT = root / "ide/editor"
-            try:
-                boundary_errors = self.gate.check_view_boundary_imports()
-                self.assertTrue(any("required view boundary directory is missing" in error for error in boundary_errors))
-
-                command_errors = self.gate.check_legacy_command_adapter()
-                self.assertEqual(command_errors, ["required legacy command adapter is missing: legacy_commands/app_commands.dart"])
-
-                (root / "legacy_commands").mkdir()
-                (root / "legacy_commands/app_commands.dart").write_text("export only;\n", encoding="utf-8")
-                command_errors = self.gate.check_legacy_command_adapter()
-
-                (root / "view_ide/language").mkdir(parents=True)
-                (root / "view_ide/language/language.dart").write_text("export 'wrong.dart';\n", encoding="utf-8")
-                (root / "view_ide/language/extra.dart").write_text("class Extra {}\n", encoding="utf-8")
-                language_errors = self.gate.check_view_ide_language_layout()
-
-                (root / "ide/editor").mkdir(parents=True)
-                (root / "ide/editor/editor.dart").write_text("export 'wrong.dart';\n", encoding="utf-8")
-                (root / "ide/editor/extra.dart").write_text("class Extra {}\n", encoding="utf-8")
-                editor_errors = self.gate.check_view_ide_editor_layout()
-            finally:
-                self.gate.REPO_ROOT = original_root
-                self.gate.VIEW_IDE_ROOT = original_view_ide
-                self.gate.VIEW_RENDER_ROOT = original_view_render
-                self.gate.LEGACY_COMMANDS_ROOT = original_command
-                self.gate.VIEW_IDE_LANGUAGE_ROOT = original_language
-                self.gate.VIEW_IDE_EDITOR_ROOT = original_editor
-
-        self.assertTrue(any("must preserve command render adapter marker" in error for error in command_errors))
-        self.assertTrue(any("required language submodule is missing" in error for error in language_errors))
-        self.assertTrue(any("language.dart must stay the canonical language barrel" in error for error in language_errors))
-        self.assertTrue(any("top-level view_ide/language files must be registered facades" in error for error in language_errors))
-        self.assertTrue(any("required editor submodule is missing" in error for error in editor_errors))
-        self.assertTrue(any("editor.dart must stay the canonical editor barrel" in error for error in editor_errors))
-        self.assertTrue(any("top-level ide/editor files must be registered facades" in error for error in editor_errors))
+    def test_native_layout_reports_incomplete_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.gate, "REPO_ROOT", Path(tmp)):
+            errors = self.gate.check_native_layout()
+        for path in ("vityo_app/Cargo.toml", "vityo_coding_agent/Cargo.toml", "vityo-editor/Cargo.toml"):
+            self.assertTrue(any(path in error for error in errors))
 
     def test_push_history_report_and_main_modes(self) -> None:
         rev_list = subprocess.CompletedProcess([], 0, stdout="oid1 path\n", stderr="")
@@ -273,12 +228,8 @@ class RepoHygieneCoverageTest(unittest.TestCase):
             "check_gitignore",
             "check_doc_references",
             "check_project_branding",
-            "check_view_boundary_imports",
-            "check_legacy_command_adapter",
-            "check_legacy_render_shell_facades",
-            "check_shell_runtime_boundary",
-            "check_view_ide_language_layout",
-            "check_view_ide_editor_layout",
+            "check_native_layout",
+            "check_native_boundaries",
         )
         with mock.patch.object(sys, "argv", ["repo-hygiene-gate.py", "--mode", "tracked"]):
             with ExitStack() as stack:
@@ -292,94 +243,28 @@ class RepoHygieneCoverageTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("nothing to check", stdout.getvalue())
 
-    def test_render_shell_facade_check_reports_missing_files_and_targets(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="repo-hygiene-", dir=REPO_ROOT) as tmp_name:
-            root = Path(tmp_name)
-            original_values = {
-                "REPO_ROOT": self.gate.REPO_ROOT,
-                "LEGACY_APP_LAYOUT_ROOT": self.gate.LEGACY_APP_LAYOUT_ROOT,
-                "LEGACY_WORKSPACE_ROOT": self.gate.LEGACY_WORKSPACE_ROOT,
-                "VIEW_RENDER_SHELL_ROOT": self.gate.VIEW_RENDER_SHELL_ROOT,
-            }
-            self.gate.REPO_ROOT = root
-            self.gate.LEGACY_APP_LAYOUT_ROOT = root / "legacy/layout"
-            self.gate.LEGACY_WORKSPACE_ROOT = root / "legacy/workspace"
-            self.gate.VIEW_RENDER_SHELL_ROOT = root / "render/shell"
-            try:
-                shell_missing = self.gate.check_legacy_render_shell_facades()
+    def test_native_boundaries_propagate_both_gate_errors(self) -> None:
+        results = [subprocess.CompletedProcess([], 1, stdout="", stderr="backend imports UI"),
+                   subprocess.CompletedProcess([], 1, stdout="agent imports UI", stderr="")]
+        with mock.patch.object(self.gate.subprocess, "run", side_effect=results):
+            self.assertEqual(self.gate.check_native_boundaries(), [
+                "check_architecture_boundaries.py: backend imports UI",
+                "check_product_line_boundaries.py: agent imports UI",
+            ])
 
-                self.gate.LEGACY_WORKSPACE_ROOT.mkdir(parents=True)
-                self.gate.LEGACY_APP_LAYOUT_ROOT.mkdir(parents=True)
-                (self.gate.LEGACY_WORKSPACE_ROOT / "shell_model.dart").write_text(
-                    "export '../../view_render/shell/shell_model.dart';\n",
-                    encoding="utf-8",
-                )
-                (self.gate.LEGACY_WORKSPACE_ROOT / "shell_scope.dart").write_text(
-                    "export '../../view_render/shell/shell_scope.dart';\n",
-                    encoding="utf-8",
-                )
-                (self.gate.LEGACY_APP_LAYOUT_ROOT / "vityo_shell_scaffold.dart").write_text(
-                    "export '../../view_render/shell/vityo_shell_scaffold.dart';\n",
-                    encoding="utf-8",
-                )
-                shell_missing_targets = self.gate.check_legacy_render_shell_facades()
-            finally:
-                for name, value in original_values.items():
-                    setattr(self.gate, name, value)
-
-        self.assertTrue(any("required legacy render shell facade is missing" in error for error in shell_missing))
-        self.assertTrue(any("facade target is missing" in error for error in shell_missing_targets))
-
-    def test_shell_runtime_and_layout_early_return_paths(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="repo-hygiene-", dir=REPO_ROOT) as tmp_name:
-            root = Path(tmp_name)
-            original_values = {
-                "REPO_ROOT": self.gate.REPO_ROOT,
-                "VIEW_IDE_SHELL_RUNTIME_ROOT": self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT,
-                "VIEW_RENDER_SHELL_ROOT": self.gate.VIEW_RENDER_SHELL_ROOT,
-                "VIEW_IDE_LANGUAGE_ROOT": self.gate.VIEW_IDE_LANGUAGE_ROOT,
-                "VIEW_IDE_EDITOR_ROOT": self.gate.VIEW_IDE_EDITOR_ROOT,
-            }
-            self.gate.REPO_ROOT = root
-            self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT = root / "runtime"
-            self.gate.VIEW_RENDER_SHELL_ROOT = root / "render"
-            self.gate.VIEW_IDE_LANGUAGE_ROOT = root / "missing-language"
-            self.gate.VIEW_IDE_EDITOR_ROOT = root / "missing-editor"
-            try:
-                self.assertEqual(self.gate.check_view_ide_language_layout(), [])
-                self.assertEqual(self.gate.check_view_ide_editor_layout(), [])
-
-                self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT.mkdir()
-                self.gate.VIEW_RENDER_SHELL_ROOT.mkdir()
-                (self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT / "shell_runtime_model.dart").write_text(
-                    "enum BottomSurfaceTab { terminal }\n",
-                    encoding="utf-8",
-                )
-                (self.gate.VIEW_RENDER_SHELL_ROOT / "shell_model.dart").write_text(
-                    "class ShellModel {}\n",
-                    encoding="utf-8",
-                )
-                errors = self.gate.check_shell_runtime_boundary()
-            finally:
-                for name, value in original_values.items():
-                    setattr(self.gate, name, value)
-
-        joined = "\n".join(errors)
-        self.assertIn("shell runtime must not own presentation route state marker", joined)
-        self.assertIn("must preserve render shell marker: enum BottomSurfaceTab", joined)
-        self.assertIn("must preserve render shell marker: class ShellModel extends ShellRuntimeModel", joined)
+    def test_native_boundaries_run_both_checks_on_success(self) -> None:
+        with mock.patch.object(self.gate.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertEqual(self.gate.check_native_boundaries(), [])
+        self.assertEqual([Path(call.args[0][-1]).name for call in run.call_args_list],
+                         ["check_architecture_boundaries.py", "check_product_line_boundaries.py"])
 
     def test_main_push_and_empty_policy_error_paths(self) -> None:
         check_names = (
             "check_gitignore",
             "check_doc_references",
             "check_project_branding",
-            "check_view_boundary_imports",
-            "check_legacy_command_adapter",
-            "check_legacy_render_shell_facades",
-            "check_shell_runtime_boundary",
-            "check_view_ide_language_layout",
-            "check_view_ide_editor_layout",
+            "check_native_layout",
+            "check_native_boundaries",
         )
 
         with mock.patch.object(sys, "argv", ["repo-hygiene-gate.py", "--mode", "push"]):

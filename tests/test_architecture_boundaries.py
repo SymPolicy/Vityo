@@ -6,7 +6,8 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import contextmanager, redirect_stderr
+from contextlib import redirect_stderr
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -29,34 +30,6 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-@contextmanager
-def patched_architecture_roots(gate, tmp_root: Path):
-    app_lib_root = tmp_root / "products" / "vityo_app" / "lib"
-    src_root = app_lib_root / "src"
-    originals = (
-        gate.APP_LIB_ROOT,
-        gate.SRC_ROOT,
-        gate.VIEW_IDE_ROOT,
-        gate.IDE_ROOT,
-        gate.VIEW_RENDER_ROOT,
-    )
-    gate.APP_LIB_ROOT = app_lib_root
-    gate.SRC_ROOT = src_root
-    gate.VIEW_IDE_ROOT = src_root / "view_ide"
-    gate.IDE_ROOT = src_root / "ide"
-    gate.VIEW_RENDER_ROOT = src_root / "view_render"
-    try:
-        yield src_root
-    finally:
-        (
-            gate.APP_LIB_ROOT,
-            gate.SRC_ROOT,
-            gate.VIEW_IDE_ROOT,
-            gate.IDE_ROOT,
-            gate.VIEW_RENDER_ROOT,
-        ) = originals
-
-
 class ArchitectureBoundaryGateTest(unittest.TestCase):
     def setUp(self) -> None:
         self.gate = load_module("check_architecture_boundaries", ARCHITECTURE_GATE_PATH)
@@ -64,103 +37,53 @@ class ArchitectureBoundaryGateTest(unittest.TestCase):
     def test_current_tree_satisfies_architecture_boundaries(self) -> None:
         self.assertEqual(self.gate.check_architecture_boundaries(), [])
 
-    def test_view_ide_rejects_relative_view_render_dependency(self) -> None:
+    def check_manifest(self, name: str, dependencies: str) -> list[str]:
         with tempfile.TemporaryDirectory(prefix="arch-boundary-") as tmp_name:
-            with patched_architecture_roots(self.gate, Path(tmp_name)) as src_root:
-                write(
-                    src_root / "view_ide" / "sample.dart",
-                    "import '../view_render/view_render.dart';\n",
+            root = Path(tmp_name)
+            crates = root / "products/vityo_app/crates"
+            for asset in ("index.html", "editor.html"):
+                write(root / "prototype" / asset, "<html></html>")
+            write(crates / name / "Cargo.toml", f'[package]\nname = "{name}"\n{dependencies}\n')
+            with patch.object(self.gate, "REPO_ROOT", root), patch.object(self.gate, "APP_CRATES", crates):
+                return self.gate.check_architecture_boundaries()
+
+    def test_backend_rejects_presentation_crates(self) -> None:
+        for name in ("vityo-core", "vityo-runtime", "vityo-workspace", "vityo-agent-host", "vityo-kernel"):
+            with self.subTest(name=name):
+                errors = self.check_manifest(name, '[dependencies]\nvityo-editor = { path = "../vityo-editor" }')
+                self.assertIn(f"pure backend crate {name} depends on presentation/workbench crates: vityo-editor", "\n".join(errors))
+
+    def test_backend_rejects_target_specific_gpui_alias(self) -> None:
+        for section in ("dependencies", "build-dependencies", "dev-dependencies"):
+            with self.subTest(section=section):
+                errors = self.check_manifest(
+                    "vityo-core",
+                    f"""[target.'cfg(unix)'.{section}]
+render = {{ package = "gpui-pre", version = "0.3" }}""",
                 )
-                write(
-                    src_root / "view_render" / "view_render.dart",
-                    "class ViewRender {}\n",
-                )
+                self.assertIn("presentation/workbench crates: gpui-pre", "\n".join(errors))
 
-                errors = self.gate.check_view_ide_no_view_render_dependency()
+    def test_editor_accepts_core_and_theme(self) -> None:
+        self.assertEqual(self.check_manifest(
+            "vityo-editor", '[dependencies]\nvityo-core = "0.2"\nvityo-theme = "0.2"'
+        ), [])
 
-        self.assertTrue(
-            any("IDE domain must not import or export view_render" in error for error in errors),
-            errors,
-        )
+    def test_backend_accepts_workspace_dependency(self) -> None:
+        self.assertEqual(self.check_manifest(
+            "vityo-core", '[dependencies]\nvityo-workspace = { path = "../vityo-workspace" }'
+        ), [])
 
-    def test_view_ide_rejects_package_view_render_dependency(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="arch-boundary-") as tmp_name:
-            with patched_architecture_roots(self.gate, Path(tmp_name)) as src_root:
-                write(
-                    src_root / "view_ide" / "sample.dart",
-                    "import 'package:vityo_app/src/view_render/view_render.dart';\n",
-                )
-                write(
-                    src_root / "view_render" / "view_render.dart",
-                    "class ViewRender {}\n",
-                )
-
-                errors = self.gate.check_view_ide_no_view_render_dependency()
-
-        self.assertTrue(
-            any("IDE domain must not import or export view_render" in error for error in errors),
-            errors,
-        )
-
-    def test_view_render_accepts_registered_view_ide_contract_surface(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="arch-boundary-") as tmp_name:
-            with patched_architecture_roots(self.gate, Path(tmp_name)) as src_root:
-                write(
-                    src_root / "view_render" / "runtime" / "surface.dart",
-                    "import '../../view_ide/runtime/runtime_replay_summary.dart';\n",
-                )
-                write(
-                    src_root / "view_ide" / "runtime" / "runtime_replay_summary.dart",
-                    "class RuntimeReplaySummary {}\n",
-                )
-
-                errors = self.gate.check_view_render_registered_view_ide_contracts()
-
-        self.assertEqual(errors, [])
-
-    def test_view_render_accepts_registered_shared_ide_contract_surface(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="arch-boundary-") as tmp_name:
-            with patched_architecture_roots(self.gate, Path(tmp_name)) as src_root:
-                write(
-                    src_root / "view_render" / "agent" / "surface.dart",
-                    "import '../../ide/agent_client/agent_client_registry.dart';\n",
-                )
-                write(
-                    src_root / "ide" / "agent_client" / "agent_client_registry.dart",
-                    "class AgentClientRegistry {}\n",
-                )
-
-                errors = self.gate.check_view_render_registered_view_ide_contracts()
-
-        self.assertEqual(errors, [])
-
-    def test_view_render_rejects_unregistered_view_ide_implementation_import(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="arch-boundary-") as tmp_name:
-            with patched_architecture_roots(self.gate, Path(tmp_name)) as src_root:
-                write(
-                    src_root / "view_render" / "sample" / "surface.dart",
-                    "import '../../view_ide/shell_runtime/controllers/execution_controller.dart';\n",
-                )
-                write(
-                    src_root
-                    / "view_ide"
-                    / "shell_runtime"
-                    / "controllers"
-                    / "execution_controller.dart",
-                    "class ExecutionController {}\n",
-                )
-
-                errors = self.gate.check_view_render_registered_view_ide_contracts()
-
-        self.assertTrue(
-            any("registered IDE contract surfaces" in error for error in errors),
-            errors,
-        )
+    def test_shared_surfaces_reject_reverse_dependencies(self) -> None:
+        for name, dependency in (("vityo-theme", "vityo-core"), ("vityo-ui", "vityo-app"),
+                                 ("vityo-theme", "vityo-workbench"), ("vityo-ui", "vityo-workbench")):
+            with self.subTest(name=name, dependency=dependency):
+                errors = self.check_manifest(name, f'[dependencies]\n{dependency} = "0.2"')
+                self.assertIn(f"{name} has forbidden dependencies: {dependency}", "\n".join(errors))
 
     def test_text_report_failure_returns_nonzero(self) -> None:
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            code = self.gate.print_text_report(["sample.dart:1: violation"])
+            code = self.gate.print_text_report(["Cargo.toml:1: violation"])
 
         self.assertEqual(code, 1)
         self.assertIn("[architecture-boundaries] FAILED", stderr.getvalue())

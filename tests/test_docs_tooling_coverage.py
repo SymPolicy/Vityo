@@ -393,7 +393,7 @@ class TeamDocsGateToolTest(unittest.TestCase):
         parsed = self.tool.parse_name_status(
             "M\tREADME.md\n"
             "R100\told.md\tdocs/contracts/New.md\n"
-            "C100\told.dart\tproducts/vityo_app/lib/src/backend_toolchain/adapter.dart\n"
+            "C100\told.rs\tproducts/vityo_app/crates/vityo-core/src/toolchain.rs\n"
             "\n"
         )
 
@@ -404,16 +404,17 @@ class TeamDocsGateToolTest(unittest.TestCase):
             [
                 "README.md",
                 "docs/contracts/New.md",
-                "products/vityo_app/lib/src/backend_toolchain/adapter.dart",
+                "products/vityo_app/crates/vityo-core/src/toolchain.rs",
             ],
         )
+        self.assertTrue(all(rule.doc in self.tool.TEAM_RUNBOOKS for rule in self.tool.TEAM_RULES))
         labels = {rule.label for rule in required}
         self.assertIn("Adapter / Contracts", labels)
         self.assertIn("Docs / Delivery", labels)
         self.assertTrue(self.tool.matches_prefix(Path("docs/contracts/New.md"), "docs/contracts/"))
         self.assertTrue(self.tool.is_generated_index(Path("docs/contracts/INDEX.md")))
         self.assertTrue(self.tool.is_ignored_trigger(Path("docs/contracts/INDEX.md")))
-        self.assertTrue(self.tool.is_ignored_trigger(Path("docs/teams/SHELL-EDITOR-RUNBOOK.md")))
+        self.assertTrue(self.tool.is_ignored_trigger(Path("docs/teams/ARCHITECTURE-RUNBOOK.md")))
         self.assertIn("... 1 more", self.tool.format_paths([Path(str(index)) for index in range(10)], limit=9))
 
     def test_changed_path_collectors_parse_git_output_and_raise_errors(self) -> None:
@@ -464,7 +465,7 @@ class TeamDocsGateToolTest(unittest.TestCase):
             original_root = self.tool.ROOT
             self.tool.ROOT = root
             try:
-                runbook = Path("docs/teams/SHELL-EDITOR-RUNBOOK.md")
+                runbook = Path("docs/teams/ARCHITECTURE-RUNBOOK.md")
                 absolute = root / runbook
                 absolute.parent.mkdir(parents=True)
                 headings = "\n\n".join(f"## {heading}\nBody." for heading in self.tool.TEAM_REQUIRED_HEADINGS)
@@ -501,10 +502,10 @@ class TeamDocsGateToolTest(unittest.TestCase):
             original_root = self.tool.ROOT
             self.tool.ROOT = root
             try:
-                runbook = Path("docs/teams/RUNTIME-AGENT-RUNBOOK.md")
+                runbook = Path("docs/teams/AGENT-RUNTIME-RUNBOOK.md")
                 self.assertEqual(
                     self.tool.validate_runbook_format(runbook, self.tool.TEAM_REQUIRED_HEADINGS),
-                    ["docs/teams/RUNTIME-AGENT-RUNBOOK.md is missing"],
+                    ["docs/teams/AGENT-RUNTIME-RUNBOOK.md is missing"],
                 )
 
                 absolute = root / runbook
@@ -543,12 +544,12 @@ class TeamDocsGateToolTest(unittest.TestCase):
             self.tool.ROOT = root
             self.tool.TEAM_RUNBOOKS = {
                 Path("docs/teams/COORDINATION-RUNBOOK.md"),
-                Path("docs/teams/SHELL-EDITOR-RUNBOOK.md"),
+                Path("docs/teams/ARCHITECTURE-RUNBOOK.md"),
             }
             try:
                 for path, headings in (
                     (Path("docs/teams/COORDINATION-RUNBOOK.md"), self.tool.COORDINATION_REQUIRED_HEADINGS),
-                    (Path("docs/teams/SHELL-EDITOR-RUNBOOK.md"), self.tool.TEAM_REQUIRED_HEADINGS),
+                    (Path("docs/teams/ARCHITECTURE-RUNBOOK.md"), self.tool.TEAM_REQUIRED_HEADINGS),
                 ):
                     absolute = root / path
                     absolute.parent.mkdir(parents=True, exist_ok=True)
@@ -570,7 +571,7 @@ class TeamDocsGateToolTest(unittest.TestCase):
 
     def test_run_gate_reports_missing_runbook_and_stats_then_verbose_success(self) -> None:
         changed = [
-            Path("products/vityo_app/lib/src/backend_toolchain/adapter.dart"),
+            Path("products/vityo_app/crates/vityo-core/src/toolchain.rs"),
             Path("docs/teams/ADAPTER-CONTRACTS-RUNBOOK.md"),
         ]
         with mock.patch.object(self.tool, "validate_all_runbook_formats", return_value=[]):
@@ -581,7 +582,7 @@ class TeamDocsGateToolTest(unittest.TestCase):
             with redirect_stdout(stdout):
                 passed = self.tool.run_gate(
                     [
-                        Path("products/vityo_app/lib/src/backend_toolchain/adapter.dart"),
+                        Path("products/vityo_app/crates/vityo-core/src/toolchain.rs"),
                         Path("docs/teams/ADAPTER-CONTRACTS-RUNBOOK.md"),
                         Path("docs/teams/DOC-STATS.md"),
                     ],
@@ -608,7 +609,7 @@ class TeamDocsGateToolTest(unittest.TestCase):
             stderr = io.StringIO()
             with redirect_stderr(stderr):
                 code = self.tool.run_gate(
-                    [Path("products/vityo_app/lib/src/backend_toolchain/adapter.dart")],
+                    [Path("products/vityo_app/crates/vityo-core/src/toolchain.rs")],
                     verbose=False,
                 )
 

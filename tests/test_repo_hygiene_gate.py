@@ -36,467 +36,115 @@ class ProductIdentityPolicyTest(unittest.TestCase):
         )
 
 
-class ViewBoundaryImportPolicyTest(unittest.TestCase):
+class NativeLayoutPolicyTest(unittest.TestCase):
     def setUp(self) -> None:
         self.gate = load_gate_module()
+        tmp = tempfile.TemporaryDirectory(prefix="native-layout-")
+        self.addCleanup(tmp.cleanup)
+        self.root = self.gate.REPO_ROOT = Path(tmp.name)
+        self.crates = self.gate.APP / "crates"
+        self.core = self.crates / "vityo-core/src"
+        self.workbench = self.crates / "vityo-workbench/src"
+        self.agent = self.gate.AGENT / "src"
+        self.write(self.gate.APP / "Cargo.toml", (REPO_ROOT / self.gate.APP / "Cargo.toml").read_text())
+        for crate in self.gate.APP_CRATES:
+            path = self.crates / crate
+            self.write(path / "Cargo.toml", f'[package]\nname = "{crate}"\n')
+            self.write(path / "src" / ("main.rs" if crate == "vityo-app" else "lib.rs"))
+        self.write(self.gate.AGENT / "Cargo.toml", '[package]\nname = "vityo-coding-agent"\n')
+        self.write(self.agent / "main.rs")
+        for root, prefix, modules in (
+            (self.core, "pub mod", ("language", "lexer", "toolchain", "workspace")),
+            (self.workbench, "mod", ("agent_worker", "palette")),
+            (self.agent, "pub mod", ("application", "hosts", "protocol", "providers", "tools")),
+        ):
+            self.write(root / "lib.rs", "".join(f"{prefix} {name};\n" for name in modules))
+            for name in modules:
+                self.write(root / f"{name}.rs")
 
-    def _check_source(self, source: str) -> list[str]:
-        with tempfile.TemporaryDirectory(
-            prefix="view-boundary-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            view_ide = tmp_root / "view_ide"
-            view_render = tmp_root / "view_render"
-            view_ide.mkdir()
-            view_render.mkdir()
-            (view_ide / "sample.dart").write_text(source, encoding="utf-8")
+    def write(self, path: Path, content: str = "") -> None:
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content, encoding="utf-8")
 
-            original_ide_root = self.gate.VIEW_IDE_ROOT
-            original_render_root = self.gate.VIEW_RENDER_ROOT
-            self.gate.VIEW_IDE_ROOT = view_ide
-            self.gate.VIEW_RENDER_ROOT = view_render
-            try:
-                return self.gate.check_view_boundary_imports()
-            finally:
-                self.gate.VIEW_IDE_ROOT = original_ide_root
-                self.gate.VIEW_RENDER_ROOT = original_render_root
+    def assert_layout_error(self, message: str) -> None:
+        self.assertIn(message, "\n".join(self.gate.check_native_layout()))
 
-    def test_view_ide_accepts_pure_dart_boundary_exports(self) -> None:
-        errors = self._check_source(
-            "export '../backend_toolchain/backend_toolchain.dart';\n"
-            "class IdeStateSnapshot {}\n"
-        )
+    def test_native_layout_accepts_registered_products(self) -> None:
+        self.assertEqual(self.gate.check_native_layout(), [])
 
-        self.assertEqual(errors, [])
+    def test_workspace_requires_editor_member(self) -> None:
+        self.write(self.gate.APP / "Cargo.toml", "[workspace]\nmembers = []")
+        self.assert_layout_error("missing workspace member crates/vityo-editor")
 
-    def test_view_ide_rejects_view_render_dependency(self) -> None:
-        errors = self._check_source(
-            "export '../view_render/view_render.dart';\n"
-        )
+    def test_workspace_rejects_renamed_backend(self) -> None:
+        self.write(self.crates / "vityo-core/Cargo.toml", '[package]\nname = "other"')
+        self.assert_layout_error("expected package vityo-core")
 
-        self.assertTrue(
-            any("IDE domain must not depend on view_render" in error for error in errors),
-            errors,
-        )
+    def test_language_module_requires_public_export(self) -> None:
+        self.write(self.core / "lib.rs", "mod language;")
+        self.assert_layout_error("missing pub mod language;")
 
-    def test_view_ide_rejects_flutter_presentation_imports(self) -> None:
-        errors = self._check_source(
-            "import 'package:flutter/cupertino.dart';\n"
-            "import 'package:flutter/material.dart';\n"
-            "import 'package:flutter/widgets.dart';\n"
-            "import 'dart:ui';\n"
-        )
-        joined = "\n".join(errors)
+    def test_editor_requires_library_entrypoint(self) -> None:
+        (self.root / self.crates / "vityo-editor/src/lib.rs").unlink()
+        self.assert_layout_error("missing native entrypoint: products/vityo_app/crates/vityo-editor/src/lib.rs")
 
-        self.assertIn("package:flutter/cupertino.dart", joined)
-        self.assertIn("package:flutter/material.dart", joined)
-        self.assertIn("package:flutter/widgets.dart", joined)
-        self.assertIn("dart:ui", joined)
+    def test_project_branding_accepts_native_entrypoints(self) -> None:
+        self.gate.REPO_ROOT = REPO_ROOT
+        self.assertEqual(self.gate.check_project_branding(), [])
 
-    def test_current_view_ide_language_layout_matches_registered_contract(self) -> None:
-        self.assertEqual(self.gate.check_view_ide_language_layout(), [])
+    def test_project_branding_rejects_legacy_heading(self) -> None:
+        self.write(self.gate.APP / "README.md", "# Other")
+        self.assertIn("products/vityo_app/README.md must use project heading: # Vityo Desktop Client",
+                      self.gate.check_project_branding())
 
-    def test_current_view_ide_editor_layout_matches_registered_contract(self) -> None:
-        self.assertEqual(self.gate.check_view_ide_editor_layout(), [])
+    def test_desktop_metadata_requires_binary_name(self) -> None:
+        self.assertIn('products/vityo_app/crates/vityo-app/Cargo.toml must use project metadata marker: name = "vityo"',
+                      self.gate.check_project_branding())
 
-    def test_project_branding_accepts_vityo_entrypoints(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="project-branding-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            root_readme = tmp_root / "README.md"
-            docs_readme = tmp_root / "docs" / "README.md"
-            app_readme = tmp_root / "products" / "vityo_app" / "README.md"
-            pubspec = tmp_root / "products" / "vityo_app" / "pubspec.yaml"
-            docs_readme.parent.mkdir(parents=True)
-            app_readme.parent.mkdir(parents=True)
-            root_readme.write_text("# Vityo\n", encoding="utf-8")
-            docs_readme.write_text("# Vityo Docs\n", encoding="utf-8")
-            app_readme.write_text("# Vityo — Styio Agent-Native IDE\n", encoding="utf-8")
-            pubspec.write_text(
-                "description: Vityo, the agent-native IDE for Styio across desktop, web, and mobile.\n",
-                encoding="utf-8",
-            )
+    def test_agent_metadata_requires_product_description(self) -> None:
+        self.assertTrue(any("description" in error and "vityo_coding_agent" in error
+                            for error in self.gate.check_project_branding()))
 
-            original_root = self.gate.REPO_ROOT
-            original_headings = self.gate.REQUIRED_PROJECT_BRAND_HEADINGS
-            original_metadata = self.gate.REQUIRED_PROJECT_BRAND_METADATA
-            self.gate.REPO_ROOT = tmp_root
-            self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = {
-                Path("README.md"): "# Vityo",
-                Path("docs/README.md"): "# Vityo Docs",
-                Path("products/vityo_app/README.md"): "# Vityo — Styio Agent-Native IDE",
-            }
-            self.gate.REQUIRED_PROJECT_BRAND_METADATA = {
-                Path("products/vityo_app/pubspec.yaml"): (
-                    "description: Vityo, the agent-native IDE for Styio"
-                ),
-            }
-            try:
-                errors = self.gate.check_project_branding()
-            finally:
-                self.gate.REPO_ROOT = original_root
-                self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = original_headings
-                self.gate.REQUIRED_PROJECT_BRAND_METADATA = original_metadata
+    def test_agent_requires_binary(self) -> None:
+        (self.root / self.agent / "main.rs").unlink()
+        self.assert_layout_error("missing native entrypoint: products/vityo_coding_agent/src/main.rs")
 
-        self.assertEqual(errors, [])
+    def test_agent_requires_protocol_module(self) -> None:
+        (self.root / self.agent / "protocol.rs").unlink()
+        self.assert_layout_error("missing module source for protocol")
 
-    def test_project_branding_rejects_legacy_entrypoint_heading(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="project-branding-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            root_readme = tmp_root / "README.md"
-            docs_readme = tmp_root / "docs" / "README.md"
-            app_readme = tmp_root / "products" / "vityo_app" / "README.md"
-            pubspec = tmp_root / "products" / "vityo_app" / "pubspec.yaml"
-            docs_readme.parent.mkdir(parents=True)
-            app_readme.parent.mkdir(parents=True)
-            root_readme.write_text("# " + "Styio" + " View\n", encoding="utf-8")
-            docs_readme.write_text("# Vityo Docs\n", encoding="utf-8")
-            app_readme.write_text("# Vityo — Styio Agent-Native IDE\n", encoding="utf-8")
-            pubspec.write_text(
-                "description: Vityo, the agent-native IDE for Styio across desktop, web, and mobile.\n",
-                encoding="utf-8",
-            )
+    def test_workbench_requires_palette_registration(self) -> None:
+        self.write(self.workbench / "lib.rs", "mod agent_worker;")
+        self.assert_layout_error("missing mod palette;")
 
-            original_root = self.gate.REPO_ROOT
-            original_headings = self.gate.REQUIRED_PROJECT_BRAND_HEADINGS
-            original_metadata = self.gate.REQUIRED_PROJECT_BRAND_METADATA
-            self.gate.REPO_ROOT = tmp_root
-            self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = {
-                Path("README.md"): "# Vityo",
-                Path("docs/README.md"): "# Vityo Docs",
-                Path("products/vityo_app/README.md"): "# Vityo — Styio Agent-Native IDE",
-            }
-            self.gate.REQUIRED_PROJECT_BRAND_METADATA = {
-                Path("products/vityo_app/pubspec.yaml"): (
-                    "description: Vityo, the agent-native IDE for Styio"
-                ),
-            }
-            try:
-                errors = self.gate.check_project_branding()
-            finally:
-                self.gate.REPO_ROOT = original_root
-                self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = original_headings
-                self.gate.REQUIRED_PROJECT_BRAND_METADATA = original_metadata
+    def test_workbench_requires_agent_worker(self) -> None:
+        (self.root / self.workbench / "agent_worker.rs").unlink()
+        self.assert_layout_error("missing module source for agent_worker")
 
-        self.assertTrue(
-            any("README.md must use project heading: # Vityo" in error for error in errors),
-            errors,
-        )
+    def test_agent_accepts_nested_module(self) -> None:
+        (self.root / self.agent / "hosts.rs").unlink()
+        self.write(self.agent / "hosts/mod.rs")
+        self.assertEqual(self.gate.check_native_layout(), [])
 
-    def test_project_branding_accepts_platform_display_names(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="platform-branding-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            linux_title = tmp_root / "products" / "vityo_app" / "linux" / "runner" / "my_application.cc"
-            ios_info = tmp_root / "products" / "vityo_app" / "ios" / "Runner" / "Info.plist"
-            windows_rc = tmp_root / "products" / "vityo_app" / "windows" / "runner" / "Runner.rc"
-            macos_config = (
-                tmp_root
-                / "products"
-                / "vityo_app"
-                / "macos"
-                / "Runner"
-                / "Configs"
-                / "AppInfo.xcconfig"
-            )
-            for path in (linux_title, ios_info, windows_rc, macos_config):
-                path.parent.mkdir(parents=True, exist_ok=True)
-            linux_title.write_text('gtk_window_set_title(window, "Vityo");\n', encoding="utf-8")
-            ios_info.write_text(
-                "<key>CFBundleDisplayName</key>\n"
-                "\t<string>Vityo</string>\n"
-                "<key>CFBundleName</key>\n"
-                "\t<string>Vityo</string>\n",
-                encoding="utf-8",
-            )
-            windows_rc.write_text(
-                'VALUE "FileDescription", "Vityo"\n'
-                'VALUE "InternalName", "Vityo"\n'
-                'VALUE "ProductName", "Vityo"\n',
-                encoding="utf-8",
-            )
-            macos_config.write_text("PRODUCT_NAME = Vityo\n", encoding="utf-8")
+    def test_native_layout_requires_app_entrypoint(self) -> None:
+        (self.root / self.crates / "vityo-app/src/main.rs").unlink()
+        self.assert_layout_error("missing native entrypoint: products/vityo_app/crates/vityo-app/src/main.rs")
 
-            original_root = self.gate.REPO_ROOT
-            original_headings = self.gate.REQUIRED_PROJECT_BRAND_HEADINGS
-            original_metadata = self.gate.REQUIRED_PROJECT_BRAND_METADATA
-            self.gate.REPO_ROOT = tmp_root
-            self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = {}
-            self.gate.REQUIRED_PROJECT_BRAND_METADATA = {
-                Path("products/vityo_app/ios/Runner/Info.plist"): (
-                    "<key>CFBundleDisplayName</key>\n\t<string>Vityo</string>",
-                    "<key>CFBundleName</key>\n\t<string>Vityo</string>",
-                ),
-                Path("products/vityo_app/linux/runner/my_application.cc"): 'gtk_window_set_title(window, "Vityo");',
-                Path("products/vityo_app/windows/runner/Runner.rc"): (
-                    'VALUE "FileDescription", "Vityo"',
-                    'VALUE "InternalName", "Vityo"',
-                    'VALUE "ProductName", "Vityo"',
-                ),
-                Path("products/vityo_app/macos/Runner/Configs/AppInfo.xcconfig"): "PRODUCT_NAME = Vityo",
-            }
-            try:
-                errors = self.gate.check_project_branding()
-            finally:
-                self.gate.REPO_ROOT = original_root
-                self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = original_headings
-                self.gate.REQUIRED_PROJECT_BRAND_METADATA = original_metadata
+    def test_missing_workspace_manifest_fails_closed(self) -> None:
+        (self.root / self.gate.APP / "Cargo.toml").unlink()
+        self.assert_layout_error("products/vityo_app/Cargo.toml: unreadable Cargo manifest")
 
-        self.assertEqual(errors, [])
+    def test_invalid_cargo_manifest_fails_closed(self) -> None:
+        self.write(self.gate.AGENT / "Cargo.toml", "[package")
+        self.assert_layout_error("products/vityo_coding_agent/Cargo.toml: unreadable Cargo manifest")
 
-    def test_project_branding_rejects_platform_display_name_regression(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="platform-branding-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            linux_title = tmp_root / "products" / "vityo_app" / "linux" / "runner" / "my_application.cc"
-            linux_title.parent.mkdir(parents=True, exist_ok=True)
-            linux_title.write_text('gtk_window_set_title(window, "vityo_app");\n', encoding="utf-8")
+    def test_target_artifacts_are_forbidden(self) -> None:
+        self.assertTrue(self.gate.has_forbidden_path_part("products/vityo_app/target/debug/vityo"))
 
-            original_root = self.gate.REPO_ROOT
-            original_headings = self.gate.REQUIRED_PROJECT_BRAND_HEADINGS
-            original_metadata = self.gate.REQUIRED_PROJECT_BRAND_METADATA
-            self.gate.REPO_ROOT = tmp_root
-            self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = {}
-            self.gate.REQUIRED_PROJECT_BRAND_METADATA = {
-                Path("products/vityo_app/linux/runner/my_application.cc"): 'gtk_window_set_title(window, "Vityo");',
-            }
-            try:
-                errors = self.gate.check_project_branding()
-            finally:
-                self.gate.REPO_ROOT = original_root
-                self.gate.REQUIRED_PROJECT_BRAND_HEADINGS = original_headings
-                self.gate.REQUIRED_PROJECT_BRAND_METADATA = original_metadata
-
-        self.assertTrue(
-            any("must use project metadata marker" in error for error in errors),
-            errors,
-        )
-    def test_legacy_command_adapter_keeps_render_adapter_markers(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="commands-adapter-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            command_root = Path(tmp_name) / "app" / "commands"
-            command_root.mkdir(parents=True)
-            (command_root / "app_commands.dart").write_text(
-                "import 'package:flutter/widgets.dart';\n"
-                "export '../../view_ide/commands/app_commands.dart';\n"
-                "class AppCommandIntent extends Intent { const AppCommandIntent(); }\n"
-                "class AppCommandShortcutRegistry {}\n",
-                encoding="utf-8",
-            )
-
-            original_root = self.gate.LEGACY_COMMANDS_ROOT
-            self.gate.LEGACY_COMMANDS_ROOT = command_root
-            try:
-                errors = self.gate.check_legacy_command_adapter()
-            finally:
-                self.gate.LEGACY_COMMANDS_ROOT = original_root
-
-        self.assertEqual(errors, [])
-
-    def test_legacy_command_adapter_rejects_missing_shortcut_adapter(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="commands-adapter-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            command_root = Path(tmp_name) / "app" / "commands"
-            command_root.mkdir(parents=True)
-            (command_root / "app_commands.dart").write_text(
-                "export '../../view_ide/commands/app_commands.dart';\n",
-                encoding="utf-8",
-            )
-
-            original_root = self.gate.LEGACY_COMMANDS_ROOT
-            self.gate.LEGACY_COMMANDS_ROOT = command_root
-            try:
-                errors = self.gate.check_legacy_command_adapter()
-            finally:
-                self.gate.LEGACY_COMMANDS_ROOT = original_root
-
-        self.assertTrue(
-            any("AppCommandShortcutRegistry" in error for error in errors),
-            errors,
-        )
-
-    def test_legacy_render_shell_accepts_one_line_facades(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="render-shell-facade-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            legacy_state = tmp_root / "app" / "state"
-            legacy_layout = tmp_root / "app" / "layout"
-            render_shell = tmp_root / "view_render" / "shell"
-            legacy_state.mkdir(parents=True)
-            legacy_layout.mkdir(parents=True)
-            render_shell.mkdir(parents=True)
-            (legacy_state / "shell_model.dart").write_text(
-                "export '../../view_render/shell/shell_model.dart';\n",
-                encoding="utf-8",
-            )
-            (legacy_state / "shell_scope.dart").write_text(
-                "export '../../view_render/shell/shell_scope.dart';\n",
-                encoding="utf-8",
-            )
-            (legacy_layout / "vityo_shell_scaffold.dart").write_text(
-                "export '../../view_render/shell/vityo_shell_scaffold.dart';\n",
-                encoding="utf-8",
-            )
-            for filename in (
-                "shell_model.dart",
-                "shell_scope.dart",
-                "vityo_shell_scaffold.dart",
-            ):
-                (render_shell / filename).write_text(
-                    "class Placeholder {}\n",
-                    encoding="utf-8",
-                )
-
-            original_state = self.gate.LEGACY_WORKSPACE_ROOT
-            original_layout = self.gate.LEGACY_APP_LAYOUT_ROOT
-            original_render_shell = self.gate.VIEW_RENDER_SHELL_ROOT
-            self.gate.LEGACY_WORKSPACE_ROOT = legacy_state
-            self.gate.LEGACY_APP_LAYOUT_ROOT = legacy_layout
-            self.gate.VIEW_RENDER_SHELL_ROOT = render_shell
-            try:
-                errors = self.gate.check_legacy_render_shell_facades()
-            finally:
-                self.gate.LEGACY_WORKSPACE_ROOT = original_state
-                self.gate.LEGACY_APP_LAYOUT_ROOT = original_layout
-                self.gate.VIEW_RENDER_SHELL_ROOT = original_render_shell
-
-        self.assertEqual(errors, [])
-
-    def test_legacy_render_shell_rejects_implementation_body(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="render-shell-facade-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            legacy_state = tmp_root / "app" / "state"
-            legacy_layout = tmp_root / "app" / "layout"
-            render_shell = tmp_root / "view_render" / "shell"
-            legacy_state.mkdir(parents=True)
-            legacy_layout.mkdir(parents=True)
-            render_shell.mkdir(parents=True)
-            (legacy_state / "shell_model.dart").write_text(
-                "class ShellModel {}\n",
-                encoding="utf-8",
-            )
-            (legacy_state / "shell_scope.dart").write_text(
-                "export '../../view_render/shell/shell_scope.dart';\n",
-                encoding="utf-8",
-            )
-            (legacy_layout / "vityo_shell_scaffold.dart").write_text(
-                "export '../../view_render/shell/vityo_shell_scaffold.dart';\n",
-                encoding="utf-8",
-            )
-            for filename in (
-                "shell_model.dart",
-                "shell_scope.dart",
-                "vityo_shell_scaffold.dart",
-            ):
-                (render_shell / filename).write_text(
-                    "class Placeholder {}\n",
-                    encoding="utf-8",
-                )
-
-            original_state = self.gate.LEGACY_WORKSPACE_ROOT
-            original_layout = self.gate.LEGACY_APP_LAYOUT_ROOT
-            original_render_shell = self.gate.VIEW_RENDER_SHELL_ROOT
-            self.gate.LEGACY_WORKSPACE_ROOT = legacy_state
-            self.gate.LEGACY_APP_LAYOUT_ROOT = legacy_layout
-            self.gate.VIEW_RENDER_SHELL_ROOT = render_shell
-            try:
-                errors = self.gate.check_legacy_render_shell_facades()
-            finally:
-                self.gate.LEGACY_WORKSPACE_ROOT = original_state
-                self.gate.LEGACY_APP_LAYOUT_ROOT = original_layout
-                self.gate.VIEW_RENDER_SHELL_ROOT = original_render_shell
-
-        self.assertTrue(
-            any("legacy render shell files must stay one-line facades" in error for error in errors),
-            errors,
-        )
-
-
-    def test_shell_runtime_boundary_accepts_runtime_workbench_route_split(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="shell-runtime-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            runtime_root = tmp_root / "view_ide" / "shell_runtime"
-            render_shell = tmp_root / "view_render" / "shell"
-            runtime_root.mkdir(parents=True)
-            render_shell.mkdir(parents=True)
-            (runtime_root / "shell_runtime_model.dart").write_text(
-                "class ShellRuntimeModel {}\n",
-                encoding="utf-8",
-            )
-            (render_shell / "shell_model.dart").write_text(
-                "enum BottomSurfaceTab { runtime }\n"
-                "class ShellModel extends ShellRuntimeModel {}\n",
-                encoding="utf-8",
-            )
-
-            original_runtime = self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT
-            original_render_shell = self.gate.VIEW_RENDER_SHELL_ROOT
-            self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT = runtime_root
-            self.gate.VIEW_RENDER_SHELL_ROOT = render_shell
-            try:
-                errors = self.gate.check_shell_runtime_boundary()
-            finally:
-                self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT = original_runtime
-                self.gate.VIEW_RENDER_SHELL_ROOT = original_render_shell
-
-        self.assertEqual(errors, [])
-
-    def test_shell_runtime_boundary_rejects_workbench_route_leak(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="shell-runtime-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            tmp_root = Path(tmp_name)
-            runtime_root = tmp_root / "view_ide" / "shell_runtime"
-            render_shell = tmp_root / "view_render" / "shell"
-            runtime_root.mkdir(parents=True)
-            render_shell.mkdir(parents=True)
-            (runtime_root / "shell_runtime_model.dart").write_text(
-                "class ShellRuntimeModel { void route() { selectWorkbenchRoute(BottomSurfaceTab.debug); } }\n",
-                encoding="utf-8",
-            )
-            (render_shell / "shell_model.dart").write_text(
-                "enum BottomSurfaceTab { debug }\n"
-                "class ShellModel extends ShellRuntimeModel {}\n",
-                encoding="utf-8",
-            )
-
-            original_runtime = self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT
-            original_render_shell = self.gate.VIEW_RENDER_SHELL_ROOT
-            self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT = runtime_root
-            self.gate.VIEW_RENDER_SHELL_ROOT = render_shell
-            try:
-                errors = self.gate.check_shell_runtime_boundary()
-            finally:
-                self.gate.VIEW_IDE_SHELL_RUNTIME_ROOT = original_runtime
-                self.gate.VIEW_RENDER_SHELL_ROOT = original_render_shell
-
-        self.assertTrue(
-            any("shell runtime must not own presentation route state" in error for error in errors),
-            errors,
-        )
+    def test_agent_requires_library_entrypoint(self) -> None:
+        (self.root / self.agent / "lib.rs").unlink()
+        self.assert_layout_error("missing native entrypoint: products/vityo_coding_agent/src/lib.rs")
 
     def test_intentional_binary_roots_allow_assets_and_reject_unrelated_files(self) -> None:
         with tempfile.TemporaryDirectory(
@@ -508,6 +156,7 @@ class ViewBoundaryImportPolicyTest(unittest.TestCase):
             self.gate.REPO_ROOT = tmp_root
             try:
                 allowed_binary_paths = (
+                    "products/vityo_app/assets/icons/vityo_512.png",
                     ".impeccable/mocks/noise.png",
                     ".impeccable/worlds/board.webp",
                     "docs/review/interactive-editor-input/live.jpg",
@@ -544,134 +193,6 @@ class ViewBoundaryImportPolicyTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("unexpected binary file", errors[0])
         self.assertIn("products/vityo_app/assets/images/unreviewed.png", errors[0])
-
-    def test_view_ide_editor_accepts_submodule_facade_layout(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="editor-layout-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            editor_root = Path(tmp_name) / "editor"
-            self._write_editor_layout(editor_root)
-
-            original_editor_root = self.gate.VIEW_IDE_EDITOR_ROOT
-            self.gate.VIEW_IDE_EDITOR_ROOT = editor_root
-            try:
-                errors = self.gate.check_view_ide_editor_layout()
-            finally:
-                self.gate.VIEW_IDE_EDITOR_ROOT = original_editor_root
-
-        self.assertEqual(errors, [])
-
-    def test_view_ide_editor_rejects_top_level_implementation(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="editor-layout-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            editor_root = Path(tmp_name) / "editor"
-            self._write_editor_layout(editor_root)
-            (editor_root / "editor_controller.dart").write_text(
-                "class EditorSessionController {}\n",
-                encoding="utf-8",
-            )
-
-            original_editor_root = self.gate.VIEW_IDE_EDITOR_ROOT
-            self.gate.VIEW_IDE_EDITOR_ROOT = editor_root
-            try:
-                errors = self.gate.check_view_ide_editor_layout()
-            finally:
-                self.gate.VIEW_IDE_EDITOR_ROOT = original_editor_root
-
-        self.assertTrue(
-            any("top-level editor files must stay one-line facades" in error for error in errors),
-            errors,
-        )
-
-    def test_view_ide_language_accepts_submodule_facade_layout(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="language-layout-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            language_root = Path(tmp_name) / "language"
-            self._write_language_layout(language_root)
-
-            original_language_root = self.gate.VIEW_IDE_LANGUAGE_ROOT
-            self.gate.VIEW_IDE_LANGUAGE_ROOT = language_root
-            try:
-                errors = self.gate.check_view_ide_language_layout()
-            finally:
-                self.gate.VIEW_IDE_LANGUAGE_ROOT = original_language_root
-
-        self.assertEqual(errors, [])
-
-    def test_view_ide_language_rejects_top_level_implementation(self) -> None:
-        with tempfile.TemporaryDirectory(
-            prefix="language-layout-",
-            dir=REPO_ROOT,
-        ) as tmp_name:
-            language_root = Path(tmp_name) / "language"
-            self._write_language_layout(language_root)
-            (language_root / "styio_syntax_highlighter.dart").write_text(
-                "class StyioSyntaxHighlighter {}\n",
-                encoding="utf-8",
-            )
-
-            original_language_root = self.gate.VIEW_IDE_LANGUAGE_ROOT
-            self.gate.VIEW_IDE_LANGUAGE_ROOT = language_root
-            try:
-                errors = self.gate.check_view_ide_language_layout()
-            finally:
-                self.gate.VIEW_IDE_LANGUAGE_ROOT = original_language_root
-
-        self.assertTrue(
-            any("must stay one-line facades to language submodules" in error for error in errors),
-            errors,
-        )
-
-    def _write_editor_layout(self, editor_root: Path) -> None:
-        for submodule in self.gate.VIEW_IDE_EDITOR_SUBMODULES:
-            (editor_root / submodule).mkdir(parents=True, exist_ok=True)
-        for filename, target in self.gate.VIEW_IDE_EDITOR_FACADES.items():
-            (editor_root / filename).write_text(
-                f"export '{target}';\n",
-                encoding="utf-8",
-            )
-            (editor_root / target).write_text(
-                "class Placeholder {}\n",
-                encoding="utf-8",
-            )
-        for submodule, barrel_name in (
-            ("actions", "actions.dart"),
-            ("controller", "controller.dart"),
-            ("document", "document.dart"),
-            ("render_plan", "render_plan.dart"),
-            ("selection", "selection.dart"),
-            ("transactions", "transactions.dart"),
-        ):
-            (editor_root / submodule / barrel_name).write_text(
-                "export 'placeholder.dart';\n",
-                encoding="utf-8",
-            )
-        (editor_root / "editor.dart").write_text(
-            "\n".join(self.gate.VIEW_IDE_EDITOR_BARREL) + "\n",
-            encoding="utf-8",
-        )
-
-    def _write_language_layout(self, language_root: Path) -> None:
-        for submodule in self.gate.VIEW_IDE_LANGUAGE_SUBMODULES:
-            (language_root / submodule).mkdir(parents=True, exist_ok=True)
-        for filename, target in self.gate.VIEW_IDE_LANGUAGE_FACADES.items():
-            (language_root / filename).write_text(
-                f"export '{target}';\n",
-                encoding="utf-8",
-            )
-            (language_root / target).write_text(
-                "class Placeholder {}\n",
-                encoding="utf-8",
-            )
-        (language_root / "language.dart").write_text(
-            "\n".join(self.gate.VIEW_IDE_LANGUAGE_BARREL) + "\n",
-            encoding="utf-8",
-        )
 
 
 if __name__ == "__main__":

@@ -104,32 +104,33 @@ class VityoPrivacyTest(unittest.TestCase):
         )
 
     def test_repository_fixture_exceptions_are_file_and_semantic_scoped(self) -> None:
-        fixture_paths = {
-            "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md",
-            "products/vityo_app/test/extension_marketplace_test.dart",
-            "products/vityo_app/test/file_system_manager_test.dart",
-            "products/vityo_app/test/foundation_test.dart",
-            "products/vityo_app/test/platform_context_test.dart",
-            "products/vityo_app/test/secret_redaction_test.dart",
-            "products/vityo_app/test/system_compatibility_managers_test.dart",
-            "products/vityo_app/test/workspace_file_index_test.dart",
-        }
-        for relative_path in sorted(fixture_paths):
+        policy = "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md"
+        findings = vityo_privacy.scan_text(policy, (REPO_ROOT / policy).read_text(encoding="utf-8"))
+        self.assertTrue(findings)
+        self.assertTrue(all(item.classification == "false_positive" for item in findings))
+        for relative_path in (
+            "products/vityo_app/crates/vityo-workspace/tests/runtime_config_hot_reload.rs",
+            "products/vityo_app/crates/vityo-core/tests/runtime_policy.rs",
+            "products/vityo_app/crates/vityo-agent-host/src/acp.rs",
+            "products/vityo_app/crates/vityo-kernel/src/lib.rs",
+            "products/vityo_coding_agent/src/sessions/store.rs",
+            "packages/vityo_runtime_config/tests/operation.rs",
+            "packages/vityo_runtime_config/runtime.example.json",
+        ):
             with self.subTest(path=relative_path):
                 source = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
-                findings = vityo_privacy.scan_text(relative_path, source)
-                self.assertTrue(findings)
-                self.assertTrue(
-                    all(finding.classification == "false_positive" for finding in findings),
-                    [f"{finding.path}:{finding.line}:{finding.rule}" for finding in findings],
-                )
+                self.assertEqual(vityo_privacy.scan_text(relative_path, source), [])
+                for prefix, separator in (("/" + "home", "/"), ("C:" + "\\Users", "\\")):
+                    fixture = separator.join([prefix, "fixture", "project"])
+                    private = separator.join([prefix, "profiletoken42", "project"])
+                    hits = vityo_privacy.scan_text(relative_path, f"{source}\n{fixture}\n{private}\n")
+                    self.assertEqual([hit.classification for hit in hits], ["false_positive", "confirmed_exposure"])
+                    self.assertNotIn(private, json.dumps([hit.to_json() for hit in hits]))
 
     def test_toolchain_paths_are_scanned_as_production_sources(self) -> None:
         toolchain_sources = (
-            "products/vityo_app/lib/src/view_ide/toolchain/"
-            "native_compiler_toolchain_discovery_io.dart",
-            "products/vityo_app/lib/src/view_ide/toolchain/"
-            "styio_toolchain_discovery_io.dart",
+            "products/vityo_app/crates/vityo-core/src/toolchain.rs",
+            "products/vityo_app/crates/vityo-core/src/config.rs",
         )
         for relative_path in toolchain_sources:
             with self.subTest(path=relative_path):

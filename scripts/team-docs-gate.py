@@ -25,22 +25,27 @@ TEAM_RULES: tuple[TeamRule, ...] = (
     TeamRule(
         "shell_editor",
         "Shell / Editor",
+        Path("docs/teams/ARCHITECTURE-RUNBOOK.md"),
         (
-            "products/vityo_app/lib/src/app/",
-            "products/vityo_app/lib/src/editor/",
-            "products/vityo_app/lib/src/frontend_shell/",
-            "products/vityo_app/lib/src/language/",
+            "products/vityo_app/crates/vityo-editor/",
+            "products/vityo_app/crates/vityo-flow/",
+            "products/vityo_app/crates/vityo-workbench/",
+            "products/vityo_app/crates/vityo-core/src/language.rs",
+            "products/vityo_app/crates/vityo-core/src/lexer.rs",
             "prototype/",
         ),
     ),
     TeamRule(
         "runtime_agent",
         "Runtime / Agent",
+        Path("docs/teams/AGENT-RUNTIME-RUNBOOK.md"),
         (
-            "products/vityo_app/lib/src/view_ide/runtime/",
-            "products/vityo_app/lib/src/ide/agent_client/",
-            "products/vityo_app/lib/src/ide/workbench/agent_collaboration/",
-            "products/vityo_app/lib/src/presentation/agent_workbench/",
+            "products/vityo_app/crates/vityo-runtime/",
+            "products/vityo_app/crates/vityo-agent-host/",
+            "products/vityo_app/crates/vityo-core/src/agent.rs",
+            "products/vityo_app/crates/vityo-core/src/virtual_agent.rs",
+            "products/vityo_coding_agent/",
+            "packages/vityo_runtime_config/",
             "packages/vityo_agent_protocol/",
         ),
     ),
@@ -49,10 +54,10 @@ TEAM_RULES: tuple[TeamRule, ...] = (
         "Module / Platform",
         Path("docs/teams/MODULE-PLATFORM-RUNBOOK.md"),
         (
-            "products/vityo_app/lib/src/module_host/",
-            "products/vityo_app/lib/src/platform/",
-            "products/vityo_app/assets/module_manifests/",
-            "products/vityo_app/assets/capability_matrices/",
+            "products/vityo_app/crates/vityo-app/",
+            "products/vityo_app/crates/vityo-kernel/",
+            "products/vityo_app/crates/vityo-workspace/",
+            "packaging/",
         ),
     ),
     TeamRule(
@@ -60,8 +65,8 @@ TEAM_RULES: tuple[TeamRule, ...] = (
         "Adapter / Contracts",
         Path("docs/teams/ADAPTER-CONTRACTS-RUNBOOK.md"),
         (
-            "products/vityo_app/lib/src/backend_toolchain/",
-            "products/vityo_app/lib/src/integration/",
+            "products/vityo_app/crates/vityo-core/src/toolchain.rs",
+            "products/vityo_app/crates/vityo-agent-host/src/acp.rs",
             "docs/contracts/",
             "docs/external/for-pafio/",
             "docs/external/for-styio/",
@@ -72,7 +77,8 @@ TEAM_RULES: tuple[TeamRule, ...] = (
         "Theme / UX",
         Path("docs/teams/THEME-UX-RUNBOOK.md"),
         (
-            "products/vityo_app/lib/src/theme/",
+            "products/vityo_app/crates/vityo-theme/",
+            "products/vityo_app/crates/vityo-ui/",
             "prototype/editor.css",
             "prototype/styles.css",
             "prototype/theme-config.example.jsonc",
@@ -81,6 +87,7 @@ TEAM_RULES: tuple[TeamRule, ...] = (
     TeamRule(
         "docs_delivery",
         "Docs / Delivery",
+        Path("docs/teams/COORDINATION-RUNBOOK.md"),
         (
             "README.md",
             "docs/",
@@ -332,7 +339,7 @@ def run_gate(changed_paths: Sequence[Path], verbose: bool) -> int:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Require team runbook updates when view-owned folders change.")
+    parser = argparse.ArgumentParser(description="Require team runbook updates when team-owned folders change.")
     parser.add_argument("--mode", choices=["worktree", "staged"], default="worktree")
     parser.add_argument("--base", default=os.environ.get("VITYO_TEAM_DOC_GATE_BASE"))
     parser.add_argument("--verbose", action="store_true")
