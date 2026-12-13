@@ -60,10 +60,10 @@ REQUIRED_WORKFLOW_COMMANDS = {
 
 REQUIRED_DEPENDABOT_UPDATES = (
     ("github-actions", "/"),
-    ("pub", "/products/vityo_app"),
+    ("cargo", "/products/vityo_app"),
     ("npm", "/prototype"),
     ("cargo", "/products/vityo_coding_agent"),
-    ("cargo", "/products/vityo_app/native/vityod"),
+    ("cargo", "/packages/vityo_runtime_config"),
 )
 
 REQUIRED_SECRET_IGNORE_PATTERNS = (
@@ -298,6 +298,17 @@ def check_required_workflow_commands(root: Path) -> list[CheckResult]:
 def parse_dependabot_updates(text: str) -> list[dict[str, str]]:
     updates: list[dict[str, str]] = []
     current: dict[str, str] | None = None
+    directories: list[str] = []
+    directories_indent: int | None = None
+
+    def finish_update() -> None:
+        if current is None:
+            return
+        if directories:
+            updates.extend({**current, "directory": path} for path in directories)
+        else:
+            updates.append(current)
+
     in_updates = False
     for raw_line in text.splitlines():
         if not raw_line.strip() or raw_line.lstrip().startswith("#"):
@@ -305,23 +316,34 @@ def parse_dependabot_updates(text: str) -> list[dict[str, str]]:
         indent = len(raw_line) - len(raw_line.lstrip())
         stripped = raw_line.strip()
         if indent == 0:
+            finish_update()
+            current = None
             in_updates = stripped == "updates:"
             continue
         if not in_updates:
             continue
         ecosystem_match = re.match(r'-\s+package-ecosystem:\s*(.+)$', stripped)
         if ecosystem_match:
-            if current is not None:
-                updates.append(current)
+            finish_update()
+            directories.clear()
+            directories_indent = None
             current = {"package-ecosystem": strip_inline_comment(ecosystem_match.group(1))}
             continue
         if current is None:
             continue
+        if directories_indent is not None:
+            if indent > directories_indent:
+                if stripped.startswith("- "):
+                    directories.append(strip_inline_comment(stripped[2:]))
+                continue
+            directories_indent = None
+        if strip_inline_comment(stripped) == "directories:":
+            directories_indent = indent
+            continue
         field_match = re.match(r"([A-Za-z-]+):\s*(.+)$", stripped)
         if field_match:
             current[field_match.group(1)] = strip_inline_comment(field_match.group(2))
-    if current is not None:
-        updates.append(current)
+    finish_update()
     return updates
 
 

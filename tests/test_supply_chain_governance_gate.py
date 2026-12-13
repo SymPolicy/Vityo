@@ -69,8 +69,10 @@ class SupplyChainGovernanceGateTest(unittest.TestCase):
             "    schedule:\n"
             "      interval: \"weekly\"\n"
             "    open-pull-requests-limit: 5\n"
-            "  - package-ecosystem: \"pub\"\n"
-            "    directory: \"/products/vityo_app\"\n"
+            "  - package-ecosystem: \"cargo\"\n"
+            "    directories:\n"
+            "      - \"/products/vityo_app\"\n"
+            "      - \"/packages/vityo_runtime_config\"\n"
             "    schedule:\n"
             "      interval: \"weekly\"\n"
             "    open-pull-requests-limit: 5\n"
@@ -81,11 +83,6 @@ class SupplyChainGovernanceGateTest(unittest.TestCase):
             "    open-pull-requests-limit: 5\n"
             "  - package-ecosystem: \"cargo\"\n"
             "    directory: \"/products/vityo_coding_agent\"\n"
-            "    schedule:\n"
-            "      interval: \"weekly\"\n"
-            "    open-pull-requests-limit: 5\n"
-            "  - package-ecosystem: \"cargo\"\n"
-            "    directory: \"/products/vityo_app/native/vityod\"\n"
             "    schedule:\n"
             "      interval: \"weekly\"\n"
             "    open-pull-requests-limit: 5\n",
@@ -187,10 +184,28 @@ class SupplyChainGovernanceGateTest(unittest.TestCase):
             results = self.gate.collect_checks(root)
 
         failed_names = {result.name for result in results if not result.ok}
-        self.assertIn("dependabot update: pub /products/vityo_app", failed_names)
+        self.assertIn("dependabot update: cargo /products/vityo_app", failed_names)
         self.assertIn("dependabot update: npm /prototype", failed_names)
         self.assertIn("dependabot update: cargo /products/vityo_coding_agent", failed_names)
-        self.assertIn("dependabot update: cargo /products/vityo_app/native/vityod", failed_names)
+        self.assertIn("dependabot update: cargo /packages/vityo_runtime_config", failed_names)
+
+    def test_grouped_cargo_updates_require_each_directory_and_share_schedule(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="supply-chain-", dir=REPO_ROOT) as tmp_name:
+            root = Path(tmp_name)
+            self._write_minimal_tree(root)
+            path = root / ".github/dependabot.yml"
+            config = path.read_text(encoding="utf-8")
+            path.write_text(config.replace('"weekly"', '"invalid"'), encoding="utf-8")
+            failed = {item.name for item in self.gate.check_dependabot(root) if not item.ok}
+            for directory in ("/products/vityo_app", "/packages/vityo_runtime_config"):
+                self.assertIn(f"dependabot schedule: cargo {directory}", failed)
+            config = config.replace(
+                '      - "/packages/vityo_runtime_config"',
+                '    labels:\n      - "/packages/vityo_runtime_config"',
+            )
+            path.write_text(config, encoding="utf-8")
+            failed = {item.name for item in self.gate.check_dependabot(root) if not item.ok}
+            self.assertEqual(failed, {"dependabot update: cargo /packages/vityo_runtime_config"})
 
     def test_secret_scan_flags_high_signal_tokens(self) -> None:
         with tempfile.TemporaryDirectory(prefix="supply-chain-", dir=REPO_ROOT) as tmp_name:
