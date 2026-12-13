@@ -30,7 +30,7 @@ use vityo_core::{
     virtual_agent::{
         AgentSelection, VaLinkMode, VirtualAgentCatalog, load_agent_selection, save_agent_selection,
     },
-    workspace::{DocumentBuffer, WorkspaceEntry, WorkspaceManager},
+    workspace::{DocumentBuffer, WorkspaceEntry, WorkspaceManager, is_styio_source},
 };
 use vityo_editor::{CodeEditor, EditorEvent, EditorTab};
 use vityo_flow::{FlowBoard, FlowBoardEvent, RunStrip, RunStripEvent};
@@ -619,7 +619,7 @@ impl Workbench {
             let first = workspace
                 .fuzzy_find_files("", 50)
                 .into_iter()
-                .find(|p| p.extension().is_some_and(|e| e == "styio" || e == "toml"));
+                .find(|p| is_styio_source(p) || p.extension().is_some_and(|e| e == "toml"));
             let buffer = first.and_then(|path| workspace.open_file(&path).ok());
             Ok::<_, String>((workspace, buffer, root))
         });

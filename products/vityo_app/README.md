@@ -2,6 +2,10 @@
 
 This directory contains the production Vityo desktop client: a native Rust GPUI application.
 
+The editor recognizes `.io` and `.styio` as Styio source files. Opening a
+file uses its exact path. Both files can appear in the workspace; resolving
+an import by module name and reporting ambiguity are the compiler's job.
+
 ## Requirements
 
 - Rust 1.100 or newer

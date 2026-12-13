@@ -60,11 +60,14 @@ impl DocumentBuffer {
             .and_then(|name| name.to_str())
             .unwrap_or("untitled")
             .to_owned();
-        let language = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .unwrap_or("text")
-            .to_owned();
+        let language = if is_styio_source(path) {
+            "styio"
+        } else {
+            path.extension()
+                .and_then(|extension| extension.to_str())
+                .unwrap_or("text")
+        }
+        .to_owned();
         Ok(Self {
             id: path.display().to_string(),
             name,
@@ -385,9 +388,18 @@ fn path_string(path: &Path) -> String {
         .join("/")
 }
 
+pub fn is_styio_source(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|extension| extension.to_str()),
+        Some("styio" | "io")
+    )
+}
+
 fn language_for_path(path: &Path) -> &'static str {
+    if is_styio_source(path) {
+        return "styio";
+    }
     match path.extension().and_then(|extension| extension.to_str()) {
-        Some("styio") => "styio",
         Some("toml") => "toml",
         Some("rs") => "rust",
         Some("md") => "markdown",
@@ -496,6 +508,32 @@ mod tests {
         fs::write(root.join("target/noise.rs"), "noise\n").unwrap();
         fs::write(root.join(".hidden"), "noise\n").unwrap();
         root
+    }
+
+    #[test]
+    fn styio_source_paths_keep_distinct_buffers() {
+        let root = temp_workspace("source-paths");
+        fs::write(root.join("src/main.io"), "answer := 42\n").unwrap();
+        let mut manager = WorkspaceManager::new();
+        manager.open_root(root.clone()).unwrap();
+        let results = manager.fuzzy_find_files("main", 10);
+        for (file, text) in [
+            ("src/main.io", "answer := 42\n"),
+            ("src/main.styio", "pipeline main\n"),
+        ] {
+            let path = Path::new(file);
+            assert!(results.contains(&path.to_path_buf()));
+            for buffer in [
+                manager.open_file(path).unwrap(),
+                DocumentBuffer::open_path(&root.join(path)).unwrap(),
+            ] {
+                assert_eq!(buffer.language, "styio");
+                assert_eq!(buffer.content, text);
+            }
+        }
+        assert_eq!(language_for_path(Path::new("main.io.txt")), "plain");
+        assert_eq!(language_for_path(Path::new("main.toml")), "toml");
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
