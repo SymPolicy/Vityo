@@ -54,6 +54,14 @@ const READ_FILE: &str = "fs/read_text_file";
 const WRITE_FILE: &str = "fs/write_text_file";
 const CHANGE_PROPOSAL: &str = "_vityo.dev/workspace-change-proposal";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct ClientCapabilities {
+    pub(super) filesystem_read: bool,
+    pub(super) filesystem_write: bool,
+    pub(super) terminal: bool,
+    pub(super) workspace_change_proposal: bool,
+}
+
 #[derive(Clone)]
 pub(crate) struct SessionOperations {
     executor: ToolExecutor,
@@ -67,15 +75,12 @@ pub(crate) struct SessionOperations {
 }
 
 impl SessionOperations {
-    pub(crate) fn new(
+    pub(super) fn new(
         connection: ConnectionTo<Client>,
         session_id: String,
         cwd: PathBuf,
         additional_directories: Vec<PathBuf>,
-        filesystem_read: bool,
-        filesystem_write: bool,
-        terminal_enabled: bool,
-        proposal_enabled: bool,
+        capabilities: ClientCapabilities,
         restored_grants: Vec<PermissionGrant>,
     ) -> Result<Self, OperationSetupError> {
         let mut workspace_roots = Vec::with_capacity(additional_directories.len() + 1);
@@ -92,7 +97,7 @@ impl SessionOperations {
             .ok_or(OperationSetupError::InvalidWorkspaceRoot)?;
         let roots = vec![root];
         let mut grant_store =
-            PermissionGrantStore::new(64).ok_or(OperationSetupError::InvalidPolicy)?;
+            PermissionGrantStore::new(64).ok_or(OperationSetupError::PolicyLimits)?;
         for grant in restored_grants {
             if grant.session_id == session_id {
                 grant_store.grant(grant);
@@ -100,7 +105,13 @@ impl SessionOperations {
         }
         let grants = Arc::new(RwLock::new(grant_store));
         let snapshots = Arc::new(Mutex::new(WorkspaceSnapshots::default()));
-        let proposal_enabled = proposal_enabled && filesystem_read && filesystem_write;
+        let ClientCapabilities {
+            filesystem_read,
+            filesystem_write,
+            terminal,
+            workspace_change_proposal,
+        } = capabilities;
+        let proposal_enabled = workspace_change_proposal && filesystem_read && filesystem_write;
         let operation_catalog =
             operation_catalog(filesystem_read, filesystem_write, proposal_enabled)?;
         let operation_adapter = Arc::new(AcpOperationAdapter {
@@ -114,7 +125,7 @@ impl SessionOperations {
             adapters.insert(descriptor.id.clone(), operation_adapter.clone());
             descriptors.push(descriptor);
         }
-        if terminal_enabled {
+        if terminal {
             for (descriptor, adapter) in
                 build_terminal_tools(connection.clone(), session_id.clone(), cwd)
                     .map_err(|_| OperationSetupError::InvalidSchema)?
@@ -138,7 +149,7 @@ impl SessionOperations {
             adapters,
             Vec::new(),
             ToolExecutionLimits::new(8, 128, 256 * 1024)
-                .ok_or(OperationSetupError::InvalidPolicy)?,
+                .ok_or(OperationSetupError::PolicyLimits)?,
         );
         Ok(Self {
             executor,
@@ -164,7 +175,7 @@ impl SessionOperations {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum OperationSetupError {
     InvalidWorkspaceRoot,
-    InvalidPolicy,
+    PolicyLimits,
     InvalidSchema,
 }
 
@@ -1247,10 +1258,11 @@ mod tests {
                     "terminal-session".to_owned(),
                     workspace.clone(),
                     vec![],
-                    true,
-                    false,
-                    true,
-                    false,
+                    ClientCapabilities {
+                        filesystem_read: true,
+                        terminal: true,
+                        ..Default::default()
+                    },
                     vec![],
                 )
                 .unwrap();

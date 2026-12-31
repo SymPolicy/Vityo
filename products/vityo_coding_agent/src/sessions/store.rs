@@ -1140,7 +1140,7 @@ impl EffectReceiptJournal for FileSessionEventStore {
             let event = parse_events(&record)?
                 .pop()
                 .ok_or(SessionStoreError::Encoding)?;
-            index.apply_events(&session_id, &[event.clone()], offset, length)?;
+            index.apply_events(&session_id, std::slice::from_ref(&event), offset, length)?;
             index.scanned_bytes = offset + length;
             let reservation = EffectReservation {
                 session_id,
@@ -1439,18 +1439,16 @@ impl FileSessionIndex {
             {
                 return Err(SessionStoreError::Encoding);
             }
-            if let Some(intent) = event.payload.get("_effectReservation") {
-                if let (Some(key), Some(_request_digest)) = (
+            if let Some(intent) = event.payload.get("_effectReservation")
+                && let (Some(key), Some(_request_digest)) = (
                     intent.get("idempotencyKey").and_then(Value::as_str),
                     intent.get("requestDigest").and_then(Value::as_str),
-                ) {
-                    if self.pending.contains_key(key)
-                        || self.receipts.contains_key(key)
-                        || !new_reservations.insert(key.to_owned())
-                    {
-                        return Err(SessionStoreError::Encoding);
-                    }
-                }
+                )
+                && (self.pending.contains_key(key)
+                    || self.receipts.contains_key(key)
+                    || !new_reservations.insert(key.to_owned()))
+            {
+                return Err(SessionStoreError::Encoding);
             }
             expected_sequence = event.sequence;
             previous_digest = &event.digest;
@@ -1467,21 +1465,21 @@ impl FileSessionIndex {
             self.current_sequence = event.sequence;
             self.last_digest.clone_from(&event.digest);
             replay_permission_event(&mut self.permission_grants, event);
-            if let Some(intent) = event.payload.get("_effectReservation") {
-                if let (Some(key), Some(request_digest)) = (
+            if let Some(intent) = event.payload.get("_effectReservation")
+                && let (Some(key), Some(request_digest)) = (
                     intent.get("idempotencyKey").and_then(Value::as_str),
                     intent.get("requestDigest").and_then(Value::as_str),
-                ) {
-                    self.pending.insert(
-                        key.to_owned(),
-                        PendingEffect {
-                            request_digest: request_digest.to_owned(),
-                            intent_sequence: event.sequence,
-                        },
-                    );
-                    self.request_digests
-                        .insert(key.to_owned(), request_digest.to_owned());
-                }
+                )
+            {
+                self.pending.insert(
+                    key.to_owned(),
+                    PendingEffect {
+                        request_digest: request_digest.to_owned(),
+                        intent_sequence: event.sequence,
+                    },
+                );
+                self.request_digests
+                    .insert(key.to_owned(), request_digest.to_owned());
             }
         }
         Ok(())
@@ -1558,13 +1556,15 @@ fn parse_record_events_and_receipt(
 }
 
 fn private_file_options() -> OpenOptions {
-    let mut options = OpenOptions::new();
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
+        let mut options = OpenOptions::new();
         options.mode(0o600);
+        options
     }
-    options
+    #[cfg(not(unix))]
+    OpenOptions::new()
 }
 
 fn append_record(path: &Path, record: &Value) -> Result<(u64, u64), SessionStoreError> {

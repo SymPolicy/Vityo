@@ -416,7 +416,6 @@ pub fn run_pafio_command(
 mod tests {
     use super::*;
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
 
     fn executable_script(name: &str, body: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(
@@ -425,14 +424,25 @@ mod tests {
         ));
         fs::create_dir_all(&root).unwrap();
         let script = root.join(name);
+        #[cfg(windows)]
+        let script = script.with_extension("cmd");
         fs::write(&script, body).unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        }
         script
     }
 
     #[test]
     fn probes_real_executable_version() {
-        let script = executable_script("probe-bin", "#!/bin/sh\necho 'pafio 0.1.0-test'\n");
+        let body = if cfg!(windows) {
+            "@echo pafio 0.1.0-test\r\n"
+        } else {
+            "#!/bin/sh\necho 'pafio 0.1.0-test'\n"
+        };
+        let script = executable_script("probe-bin", body);
         let version = probe_binary(ToolchainKind::Pafio, &script).unwrap();
         assert_eq!(version, "pafio 0.1.0-test");
         let _ = fs::remove_dir_all(script.parent().unwrap());
@@ -470,10 +480,12 @@ mod tests {
 
     #[test]
     fn runs_real_process_and_streams_output() {
-        let script = executable_script(
-            "fake-pafio",
-            "#!/bin/sh\necho starting\necho '{\"receipt\":\"ok\"}'\nexit 0\n",
-        );
+        let body = if cfg!(windows) {
+            "@echo off\r\necho starting\r\necho {\"receipt\":\"ok\"}\r\nexit /b 0\r\n"
+        } else {
+            "#!/bin/sh\necho starting\necho '{\"receipt\":\"ok\"}'\nexit 0\n"
+        };
+        let script = executable_script("fake-pafio", body);
         let root = std::env::temp_dir().join(format!("vityo-exec-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -495,9 +507,10 @@ mod tests {
         let _ = fs::remove_dir_all(script.parent().unwrap());
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancel_flag_kills_viable_child_without_internal_timeout() {
-        let script = executable_script("sleep-pafio", "#!/bin/sh\necho ready\nsleep 30\n");
+        let script = executable_script("sleep-pafio", "#!/bin/sh\necho ready\nexec sleep 30\n");
         let root = std::env::temp_dir().join(format!("vityo-cancel-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         let cancel = Arc::new(AtomicBool::new(false));

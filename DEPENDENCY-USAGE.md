@@ -2,7 +2,7 @@
 
 **Purpose:** Record dependency authorization boundaries for `Vityo`.
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-31
 
 `Vityo` is an Apache-2.0 Rust/GPUI desktop application with an independent Rust Coding Agent workspace. The retired Flutter/Dart production client and handwritten JavaScript prototype are archived outside the repository; Flutter, pub.dev, and prototype npm packages are not active desktop-client dependencies.
 
@@ -30,6 +30,18 @@ Direct external dependencies declared by `products/vityo_app/Cargo.toml`:
 
 | `gpui-pre-apple` | =0.3.14 with `font-kit`, `test-support` | Apache-2.0 | crates.io, imported as `gpui_apple` | macOS text rasterization and headless Metal regression tests | Development-only |
 
+### Desktop third-party notices
+
+The notice generator uses per-crate license entries for these crates.io packages
+in the desktop lockfile. The desktop cargo-deny policy already accepts their licenses.
+
+| Crate | Locked version | SPDX license | Usage |
+|---|---|---|---|
+| `cbindgen` | 0.28.0 | MPL-2.0 | Build-time header generation for the Apple GPUI backend |
+| `dwrote` | 0.11.5 | MPL-2.0 | DirectWrite bindings for Windows font support |
+| `option-ext` | 0.2.0 | MPL-2.0 | Directory lookup helper used through `dirs-sys` |
+| `notify` | 8.2.2 | CC0-1.0 | Workspace filesystem notifications |
+
 ## Coding Agent Runtime Dependencies
 
 Direct external dependencies declared by `products/vityo_coding_agent/Cargo.toml` remain governed separately because the Agent is an independent executable and must not become a desktop-client crate dependency:
@@ -37,8 +49,9 @@ Direct external dependencies declared by `products/vityo_coding_agent/Cargo.toml
 | Dependency | Manifest constraint | SPDX license | Usage boundary | Classification |
 |---|---|---|---|---|
 | `agent-client-protocol` | pinned in manifest | Apache-2.0 | ACP v1 protocol types and stdio session boundary | Runtime |
-| `async-openai` | pinned in manifest | MIT | OpenAI-compatible provider request/stream adapter | Runtime |
+| `async-openai` | pinned in manifest | MIT | Chat request and response types only (`chat-completion-types`) | Runtime |
 | `async-trait` | ^0.1 | MIT OR Apache-2.0 | Async provider, policy, host, session, and tool traits | Runtime |
+| `eventsource-stream2` | =0.4.0 | MIT OR Apache-2.0 | Decode server-sent events from the configured provider via the crates.io parser | Runtime |
 | `fs2` | pinned in manifest | MIT OR Apache-2.0 | Cross-process file locking for durable Agent state | Runtime |
 | `futures` | ^0.3 | MIT OR Apache-2.0 | Async stream composition | Runtime |
 | `keyring` | pinned in manifest | MIT OR Apache-2.0 | Native credential lookup by configured secret reference | Runtime |
