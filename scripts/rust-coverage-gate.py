@@ -20,11 +20,11 @@ PRODUCTS = {
         "source_root": PurePosixPath("src"),
         "report": "coding-agent.lcov",
     },
-    "vityod": {
-        "manifest": Path("products/vityo_app/native/vityod/Cargo.toml"),
-        "workspace_root": PurePosixPath("products/vityo_app/native/vityod"),
+    "vityo-app": {
+        "manifest": Path("products/vityo_app/Cargo.toml"),
+        "workspace_root": PurePosixPath("products/vityo_app"),
         "source_root": PurePosixPath("crates"),
-        "report": "vityod.lcov",
+        "report": "vityo-app.lcov",
     },
 }
 
@@ -477,7 +477,7 @@ def run_gate(
     if fail_under is not None and not 0 < fail_under <= 100:
         print("--fail-under must be greater than 0 and at most 100", file=sys.stderr)
         return 2
-    if product == "vityod" and required_modules:
+    if product == "vityo-app" and required_modules:
         print("--require-module applies only to --product coding-agent or all", file=sys.stderr)
         return 2
 

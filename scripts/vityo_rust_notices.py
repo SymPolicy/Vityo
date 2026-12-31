@@ -18,7 +18,7 @@ TEMPLATE_PATH = Path("toolchain/licenses/third-party-notices.txt.hbs")
 OUTPUT_PATH = Path("build/evidence/rust-third-party-notices.txt")
 WORKSPACES = (
     ("Coding Agent", Path("products/vityo_coding_agent/Cargo.toml")),
-    ("vityod", Path("products/vityo_app/native/vityod/Cargo.toml")),
+    ("Vityo App", Path("products/vityo_app/Cargo.toml")),
 )
 
 

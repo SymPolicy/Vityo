@@ -205,27 +205,37 @@ impl Default for ModelConfig {
 
 impl ModelConfig {
     pub fn deepseek() -> Self {
-        let defaults: serde_json::Value = serde_json::from_str(include_str!("../assets/model-defaults.json"))
-            .expect("model-defaults.json must be valid");
+        let defaults: serde_json::Value =
+            serde_json::from_str(include_str!("../assets/model-defaults.json"))
+                .expect("model-defaults.json must be valid");
         Self {
             provider: ModelProviderKind::DeepSeek,
-            endpoint_base: defaults["endpoint_base"].as_str().expect("endpoint_base").to_owned(),
+            endpoint_base: defaults["endpoint_base"]
+                .as_str()
+                .expect("endpoint_base")
+                .to_owned(),
             candidates: defaults["candidates"]
                 .as_array()
                 .expect("candidates")
                 .iter()
                 .filter_map(|c| c.as_str().map(str::to_owned))
                 .collect(),
-            default_model: defaults["default_model"].as_str().expect("default_model").to_owned(),
+            default_model: defaults["default_model"]
+                .as_str()
+                .expect("default_model")
+                .to_owned(),
             context_tokens: defaults["context_tokens"].as_u64().expect("context_tokens") as u32,
             output_tokens: defaults["output_tokens"].as_u64().map(|v| v as u32),
         }
     }
 
     pub fn default_max_concurrency() -> usize {
-        let defaults: serde_json::Value = serde_json::from_str(include_str!("../assets/model-defaults.json"))
-            .expect("model-defaults.json must be valid");
-        defaults["max_concurrency"].as_u64().expect("max_concurrency") as usize
+        let defaults: serde_json::Value =
+            serde_json::from_str(include_str!("../assets/model-defaults.json"))
+                .expect("model-defaults.json must be valid");
+        defaults["max_concurrency"]
+            .as_u64()
+            .expect("max_concurrency") as usize
     }
 
     pub fn validate(&self) -> Result<(), CoreError> {

@@ -13,7 +13,7 @@
 
 `vityo-coding-agent`、`styio_lspd`、`pafio`、`styio` 和授权 PTY shell 按需作为独立子进程运行。桌面客户端不依赖 `vityo_coding_agent` crate，只通过可执行文件与 ACP 协作。规范化 schema 是 `packages/vityo_agent_protocol/schema/acp-v1.schema.json`。
 
-Flutter/Dart 客户端已经退役并归档。`prototype/` 是永久保留的独立源码资产，不是生产客户端。
+Flutter/Dart 客户端和手写 JavaScript 原型均已退役并归档到仓库之外；二者都不是当前生产客户端。
 
 ## 构建与验证
 

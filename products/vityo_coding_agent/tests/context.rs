@@ -59,11 +59,12 @@ async fn a_hanging_source_becomes_an_attributed_deadline_failure() {
 #[test]
 fn evidence_records_byte_cost_digest_range_and_source_truncation() {
     let evidence = evidence(
-        "snippet",
-        "search",
-        "workspace://root/project/a.sty",
-        4,
-        ContextRange::new(3, 9).unwrap(),
+        ("snippet", "search"),
+        (
+            "workspace://root/project/a.sty",
+            4,
+            ContextRange::new(3, 9).unwrap(),
+        ),
         ContextSensitivity::Public,
         1.0,
         "évidence".to_owned(),
@@ -151,11 +152,12 @@ fn conversation_compaction_bounds_the_hot_tail_and_redacts_secrets() {
 #[tokio::test]
 async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
     let explicit = evidence(
-        "explicit",
-        "search",
-        "workspace://root/project/explicit.sty",
-        7,
-        ContextRange::new(0, 8).unwrap(),
+        ("explicit", "search"),
+        (
+            "workspace://root/project/explicit.sty",
+            7,
+            ContextRange::new(0, 8).unwrap(),
+        ),
         ContextSensitivity::Public,
         0.1,
         "explicit code".to_owned(),
@@ -163,11 +165,12 @@ async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
         false,
     );
     let match_item = evidence(
-        "match",
-        "changed",
-        "workspace://root/project/match.sty",
-        2,
-        ContextRange::new(0, 12).unwrap(),
+        ("match", "changed"),
+        (
+            "workspace://root/project/match.sty",
+            2,
+            ContextRange::new(0, 12).unwrap(),
+        ),
         ContextSensitivity::Internal,
         1.0,
         "Needle in code".to_owned(),
@@ -175,11 +178,8 @@ async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
         false,
     );
     let duplicate = evidence(
-        "duplicate",
-        "search",
-        &match_item.resource,
-        match_item.revision,
-        match_item.range,
+        ("duplicate", "search"),
+        (&match_item.resource, match_item.revision, match_item.range),
         match_item.sensitivity,
         0.0,
         match_item.content.clone(),
@@ -187,11 +187,12 @@ async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
         false,
     );
     let stale = evidence(
-        "stale",
-        "changed",
-        "workspace://root/project/stale.sty",
-        1,
-        ContextRange::new(0, 4).unwrap(),
+        ("stale", "changed"),
+        (
+            "workspace://root/project/stale.sty",
+            1,
+            ContextRange::new(0, 4).unwrap(),
+        ),
         ContextSensitivity::Public,
         5.0,
         "needle old".to_owned(),
@@ -199,11 +200,12 @@ async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
         false,
     );
     let secret = evidence(
-        "secret",
-        "attachment",
-        "workspace://root/project/secret.sty",
-        3,
-        ContextRange::new(0, 6).unwrap(),
+        ("secret", "attachment"),
+        (
+            "workspace://root/project/secret.sty",
+            3,
+            ContextRange::new(0, 6).unwrap(),
+        ),
         ContextSensitivity::Confidential,
         10.0,
         "needle".to_owned(),
@@ -211,11 +213,12 @@ async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
         false,
     );
     let outside = evidence(
-        "outside",
-        "attachment",
-        "workspace://elsewhere/project/outside.sty",
-        1,
-        ContextRange::new(0, 7).unwrap(),
+        ("outside", "attachment"),
+        (
+            "workspace://elsewhere/project/outside.sty",
+            1,
+            ContextRange::new(0, 7).unwrap(),
+        ),
         ContextSensitivity::Public,
         20.0,
         "needle".to_owned(),
@@ -262,11 +265,12 @@ async fn context_filters_evidence_ranks_deduplicates_and_obeys_budget() {
 #[test]
 fn rank_ties_follow_source_priority_independent_of_input_order() {
     let preferred = evidence(
-        "attachment-item",
-        "attachment",
-        "workspace://root/project/shared.sty",
-        1,
-        ContextRange::new(0, 10).unwrap(),
+        ("attachment-item", "attachment"),
+        (
+            "workspace://root/project/shared.sty",
+            1,
+            ContextRange::new(0, 10).unwrap(),
+        ),
         ContextSensitivity::Public,
         1.0,
         "attachment content".to_owned(),
@@ -274,11 +278,12 @@ fn rank_ties_follow_source_priority_independent_of_input_order() {
         false,
     );
     let lower_priority = evidence(
-        "search-item",
-        "search",
-        "workspace://root/project/shared.sty",
-        1,
-        ContextRange::new(0, 10).unwrap(),
+        ("search-item", "search"),
+        (
+            "workspace://root/project/shared.sty",
+            1,
+            ContextRange::new(0, 10).unwrap(),
+        ),
         ContextSensitivity::Public,
         1.0,
         "search content".to_owned(),
@@ -300,11 +305,12 @@ async fn source_page_is_clamped_to_its_candidate_limit() {
     let items = (0..5)
         .map(|index| {
             evidence(
-                &format!("item-{index}"),
-                "search",
-                &format!("workspace://root/project/{index}.sty"),
-                1,
-                ContextRange::new(0, 1).unwrap(),
+                (&format!("item-{index}"), "search"),
+                (
+                    &format!("workspace://root/project/{index}.sty"),
+                    1,
+                    ContextRange::new(0, 1).unwrap(),
+                ),
                 ContextSensitivity::Public,
                 1.0,
                 "x".to_owned(),
@@ -347,11 +353,12 @@ async fn representative_context_batch_stays_within_candidate_cache_and_selection
     let items = (0..512)
         .map(|index| {
             evidence(
-                &format!("evidence-{index:04}"),
-                "search",
-                &format!("workspace://root/project/item-{index:04}.sty"),
-                3,
-                ContextRange::new(0, 12).unwrap(),
+                (&format!("evidence-{index:04}"), "search"),
+                (
+                    &format!("workspace://root/project/item-{index:04}.sty"),
+                    3,
+                    ContextRange::new(0, 12).unwrap(),
+                ),
                 ContextSensitivity::Public,
                 (index % 10) as f64,
                 format!("needle item {index}"),
@@ -428,11 +435,8 @@ fn budget_with_limits(
 }
 
 fn evidence(
-    id: &str,
-    source: &str,
-    resource: &str,
-    revision: u64,
-    range: ContextRange,
+    (id, source): (&str, &str),
+    (resource, revision, range): (&str, u64, ContextRange),
     sensitivity: ContextSensitivity,
     base_score: f64,
     content: String,

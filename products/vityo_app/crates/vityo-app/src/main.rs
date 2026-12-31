@@ -1,9 +1,11 @@
 use std::borrow::Cow;
 
 use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, TitlebarOptions, WindowBounds,
-    WindowOptions, actions, point, px, size,
+    App, AppContext, Bounds, KeyBinding, TitlebarOptions, WindowBounds, WindowOptions, actions,
+    point, px, size,
 };
+#[cfg(target_os = "macos")]
+use gpui::{Menu, MenuItem};
 use vityo_editor::{
     EditorBackspace, EditorCopy, EditorCut, EditorDelete, EditorDown, EditorEnd, EditorEnter,
     EditorHome, EditorLeft, EditorPaste, EditorRedo, EditorRight, EditorSave, EditorSelectAll,
@@ -14,9 +16,11 @@ use vityo_ui::{
     InputBackspace, InputCopy, InputCut, InputDelete, InputEnd, InputEnter, InputHome, InputLeft,
     InputPaste, InputRight, InputSelectAll, SelectLeft, SelectRight, VityoAssets,
 };
+#[cfg(target_os = "macos")]
+use vityo_workbench::OpenWorkspace;
 use vityo_workbench::{
-    CloseOverlay, OpenWorkspace, QuickOpen, ShowCode, ShowFlow, ToggleExplorer, ToggleSettings,
-    ToggleTheme, Workbench,
+    CloseOverlay, QuickOpen, ShowCode, ShowFlow, ToggleExplorer, ToggleSettings, ToggleTheme,
+    Workbench,
 };
 
 static PLEX_MONO_REGULAR: &[u8] =
@@ -177,7 +181,7 @@ fn main() {
         });
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use gpui::{PlatformTextSystem as _, RenderGlyphParams, font, px};

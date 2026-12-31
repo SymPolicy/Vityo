@@ -14,10 +14,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 uuid.workspace = true
-vityo-agent-host = { path = "../vityo-agent-host" }
-vityo-kernel = { path = "../vityo-kernel" }
-vityo-runtime = { path = "../vityo-runtime" }
-vityo-workspace = { path = "../vityo-workspace" }
+vityo-agent-host = { path = "../vityo-agent-host", version = "0.2.0" }
+vityo-kernel = { path = "../vityo-kernel", version = "0.2.0" }
+vityo-runtime = { path = "../vityo-runtime", version = "0.2.0" }
+vityo-workspace = { path = "../vityo-workspace", version = "0.2.0" }
 
 [lints]
 workspace = true

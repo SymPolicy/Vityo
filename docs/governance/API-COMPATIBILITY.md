@@ -29,7 +29,6 @@ The following are public API surfaces subject to compatibility rules:
 
 - `view_render/` internals (Flutter widgets, theme details)
 - `app/` composition root internals
-- `prototype/` web editor internals
 - Test fixtures and mocks
 - Script implementation details, except public CLI flags and gate outputs
 
@@ -201,7 +200,6 @@ Every public model/contract must have:
 - `scripts/check_architecture_boundaries.py` enforces resolved `view_ide` / `view_render` import boundaries
 - `scripts/check_product_line_boundaries.py` enforces final package ownership and dependency direction
 - `scripts/check_security_baseline.py` enforces required sandbox, redaction, secret, manifest-security, and agent-permission files
-- `scripts/check_performance_budgets.py` enforces benchmark coverage markers for performance-sensitive paths
 - `scripts/ide-product-parity-gate.py` checks capability baseline coverage
 - `scripts/vityo-product-gate.py` checks product gate compliance
 

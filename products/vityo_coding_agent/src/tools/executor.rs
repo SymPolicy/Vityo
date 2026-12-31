@@ -1042,20 +1042,20 @@ async fn finish_execution(
         .and_then(|key| state.in_flight.remove(key))
         .map(|entry| entry.waiters)
         .unwrap_or_default();
-    if let Some(key) = key {
-        if receipt.effect_state != EffectState::None {
-            state.receipts.insert(
-                key.clone(),
-                StoredReceipt {
-                    fingerprint: fingerprint.to_owned(),
-                    receipt: receipt.clone(),
-                },
-            );
-            state.touch_receipt(key);
-            while state.receipts.len() > inner.limits.max_receipt_entries {
-                if let Some(oldest) = state.receipt_order.pop_front() {
-                    state.receipts.remove(&oldest);
-                }
+    if let Some(key) = key
+        && receipt.effect_state != EffectState::None
+    {
+        state.receipts.insert(
+            key.clone(),
+            StoredReceipt {
+                fingerprint: fingerprint.to_owned(),
+                receipt: receipt.clone(),
+            },
+        );
+        state.touch_receipt(key);
+        while state.receipts.len() > inner.limits.max_receipt_entries {
+            if let Some(oldest) = state.receipt_order.pop_front() {
+                state.receipts.remove(&oldest);
             }
         }
     }
@@ -1187,7 +1187,13 @@ fn credential_name(name: &str) -> bool {
     let normalized: String = name
         .to_ascii_lowercase()
         .chars()
-        .map(|ch| if matches!(ch, '-' | ' ' | '.') { '_' } else { ch })
+        .map(|ch| {
+            if matches!(ch, '-' | ' ' | '.') {
+                '_'
+            } else {
+                ch
+            }
+        })
         .collect();
     normalized.contains("authorization")
         || [
@@ -1208,7 +1214,7 @@ fn credential_flag_text(text: &str) -> bool {
     let flag = text.trim_start_matches('-');
     !flag.is_empty()
         && flag.len() < text.len()
-        && !flag.contains(|ch: char| ch == ':' || ch == '=')
+        && !flag.contains([':', '='])
         && credential_name(flag)
 }
 
@@ -1221,19 +1227,18 @@ fn credential_text(text: &str) -> bool {
     if lower.starts_with("bearer ") || lower.starts_with("basic ") {
         return true;
     }
-    for segment in lower.split(|ch: char| matches!(ch, '&' | '?' | ';' | ' ' | '\t')) {
-        let Some(split) = segment.find(|ch: char| ch == ':' || ch == '=') else {
+    for segment in lower.split(['&', '?', ';', ' ', '\t']) {
+        let Some(split) = segment.find([':', '=']) else {
             continue;
         };
         if !segment[..split].is_empty() && credential_name(&segment[..split]) {
             return true;
         }
-        if segment.as_bytes()[split] == b'=' {
-            if let Some(inner) = segment[split + 1..].find(':') {
-                if credential_name(&segment[split + 1..split + 1 + inner]) {
-                    return true;
-                }
-            }
+        if segment.as_bytes()[split] == b'='
+            && let Some(inner) = segment[split + 1..].find(':')
+            && credential_name(&segment[split + 1..split + 1 + inner])
+        {
+            return true;
         }
     }
     false

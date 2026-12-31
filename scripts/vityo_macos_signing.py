@@ -3,8 +3,8 @@
 
 Packaging calls :func:`apply_signing` after every packaged helper binary is
 staged and before the installer definition builds the DMG. That order is
-required: ``codesign`` seals nested code from the inside out, so the ``vityod``,
-``vityo-coding-agent``, and ``pafio`` executables under ``Contents/Helpers``
+required: ``codesign`` seals nested code from the inside out, so the ``vityo-coding-agent``
+and ``pafio`` executables under ``Contents/Helpers``
 must already be in place, and the DMG that carries the sealed bundle must be
 built after it is sealed. Packaging hands in ``before_bundle_seal`` for the one
 record that sealing itself invalidates: the staged component digest.
@@ -48,7 +48,6 @@ SIGNING_GAP_REASON = (
 # placed there is sealed automatically; this tuple names the expected set and is
 # what the signing tests assert against.
 NESTED_EXECUTABLES = (
-    "Contents/Helpers/vityod",
     "Contents/Helpers/vityo-coding-agent",
     "Contents/Helpers/pafio",
 )

@@ -20,7 +20,7 @@ Repository: <https://github.com/SymPolicy/Vityo>
 
 隔离或外部拥有的能力按需以独立子进程运行：`vityo-coding-agent`、`styio_lspd`、`pafio`、`styio`，以及经授权的 PTY shell。`products/vityo_app` 不把 `vityo_coding_agent` 当作 Cargo crate 依赖；它只发现并启动 `vityo-coding-agent` 可执行文件。规范化 wire schema 保留在 `packages/vityo_agent_protocol/schema/acp-v1.schema.json`。
 
-已退役的 Flutter/Dart 客户端已归档到仓库之外，不再是生产实现。`prototype/` 手写 JavaScript 原型是永久保留的独立源码资产，保留 `prototype/index.html`、`prototype/editor.html`、依赖治理和测试；它不是默认生产客户端。
+已退役的 Flutter/Dart 客户端和手写 JavaScript 原型均已归档到仓库之外，不再是仓库内生产实现或独立维护资产。
 
 ## 构建、测试与运行
 

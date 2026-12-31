@@ -79,7 +79,7 @@ def coverage() -> int:
     if llvm_cov is None:
         print("[vityo] coverage requires cargo-llvm-cov; install the pinned coverage toolchain first", file=sys.stderr)
         return 2
-    return run([llvm_cov, "--manifest-path", str(ROOT / APP_MANIFEST), "--workspace"])
+    return run(cargo("llvm-cov", "--manifest-path", str(ROOT / APP_MANIFEST), "--workspace"))
 
 
 def build(platform_name: str) -> int:

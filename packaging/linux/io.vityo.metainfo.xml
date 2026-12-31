@@ -8,8 +8,8 @@
   <description>
     <p>
       Vityo is a language-first IDE built on the Styio language ecosystem.
-      It provides a native Flutter desktop shell, handwritten web IDE
-      prototype, and a modular extension and contribution model.
+      It provides a native Rust/GPUI desktop shell and a modular extension
+      and contribution model.
     </p>
   </description>
   <categories>

@@ -83,7 +83,6 @@ For focused checks, use the relevant package-native test runner and applicable c
 python3 scripts/check_architecture_boundaries.py
 python3 scripts/check_product_line_boundaries.py
 python3 scripts/check_security_baseline.py
-python3 scripts/check_performance_budgets.py
 git diff --check
 ```
 

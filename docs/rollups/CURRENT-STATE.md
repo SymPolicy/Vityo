@@ -1,80 +1,35 @@
 # Current State
 
-**Purpose:** Provide the compact entry point for Vityo's product identity,
-governance, and ecosystem-owner boundaries.
+**Purpose:** Compact entry point for Vityo's current product identity, implementation architecture, governance, and ecosystem-owner boundaries.
 
-**Last updated:** 2026-10-05
+**Last updated:** 2026-12-01
 
 ## Summary
 
-1. **Vityo is the agent-native IDE for Styio.** It is the sole user-facing
-   product; compatible Agents connect through the versioned Vityo Agent
-   Protocol.
-2. Vityo owns source and workspace revisions, IDE presentation, adapter
-   composition, permission presentation, change preview, and workspace
-   transactions. Agent runtimes own provider access, context selection, tool
-   loops, Agent policy, durable sessions, and multi-Agent orchestration.
-3. Vityo does not own package, compiler, or registry truth.
-   Editing, language service, build, test, run, and observation remain fully
-   available without an Agent.
-4. Local project facts come only from `pafio metadata --json` (`metadata v1`).
-   Missing or invalid metadata produces a blocked project snapshot rather than
-   local manifest or cache inference.
-5. Local project workflows use Pafio's stable workflow JSON. Pafio owns project
-   sync, build orchestration, vendor, pack, and publish clients.
-6. Compiler identity and capability come directly from
-   `styio --machine-info=json`. Styio owns diagnostics, receipts, runtime
-   events, and language-service contracts. When a `styio_lspd` binary is
-   discoverable (`VITYO_STYIO_LSPD_BIN` or the toolchain catalog), Vityo runs
-   the language service over LSP 3.17 instead of the CLI JSONL route, and the
-   request surface it relies on is `styio_lspd`'s own (`Server.cpp`,
-   `StyioServices/MANIFEST.md`).
-7. Vityo does not read Pafio private storage and does not install, select, pin,
-   or cache Styio through Pafio.
-8. The opt-in desktop product gate composes real Pafio metadata with a real
-   system Styio machine contract. The coordinated ecosystem matrix additionally
-   verifies registry ownership at fixed revisions.
-9. The direct IDE-side provider/controller implementation has been removed.
-    Agent collaboration uses only the versioned Agent Client, collaboration
-    projection, presentation Workbench, bounded MCP/context export, and
-    workspace transactions.
-10. Documentation indexes, lifecycle checks, repository hygiene, security, and
-    release evidence remain mandatory governance surfaces.
-11. Packaged desktop builds run one isolated per-user `vityod` service process as
-    the durable owner of local workspace, process, tool, and Agent-host activity;
-    it is a Rust workspace under `products/vityo_app/native/vityod/`, and the
-    canvas surface reaches it through the versioned `vityo_daemon_protocol`.
-12. The first-party Coding Agent is a Rust ACP stdio runtime in
-    `products/vityo_coding_agent/`. It is launched through the same
-    `--stdio-agent` entry regardless of host, and there is no second headless
-    product CLI.
-13. The Flow Hero workbench is the production boot target
-    (`products/vityo_app/lib/main.dart` boots `FlowHeroApp`). Its canvas
-    projects the real active buffer with source badges instead of a hardcoded
-    graph, the source dock reads real buffer lines, quick-open filters the real
-    workspace tree, the light/dark choice persists through
-    `flow_hero/theme_store.dart`, and RUN/TEST drive real `pafio --json
-    run|test`; scripted content is gated to explicit demo mode and marked on
-    screen. The hand-written `prototype/` remains a separately maintained,
-    permanently preserved source asset with its own entrypoints, dependency
-    governance, and tests.
+1. **Vityo is the agent-native desktop IDE for Styio.** The production client is a native Rust/GPUI application for macOS, Linux, and Windows.
+2. `products/vityo_app/` is a single-main-process Rust workspace. It owns workspace revisions, source editing, Flow projection, diagnostics presentation, execution orchestration, permission presentation, change review, and UI state.
+3. Isolation-sensitive capabilities run as independent child processes: `vityo-coding-agent`, `styio_lspd`, `pafio`, `styio`, and explicitly authorized PTY shells. There is no separate `vityod` daemon in the current architecture.
+4. `products/vityo_app` does not depend on the `vityo_coding_agent` crate. It discovers and launches the `vityo-coding-agent` executable and uses the versioned schema in `packages/vityo_agent_protocol/schema/acp-v1.schema.json`.
+5. Vityo does not own compiler, package, registry, provider, model, or Agent-loop truth. Styio owns language/compiler facts; Pafio owns project/workflow facts; the Coding Agent owns provider access, tool policy, ReAct execution, and Agent sessions.
+6. Local project facts come from `pafio metadata --json`; compiler identity and capability come from `styio --machine-info=json`; language semantics use `styio_lspd` when configured or discoverable.
+7. Editing, workspace search, local execution, diagnostics presentation, and Flow projection remain available without an Agent. Missing external capabilities must surface as blocked or degraded states rather than guessed success.
+8. The retired Flutter/Dart client, handwritten JavaScript prototype, mobile/platform runner tooling, and `vityod` daemon implementation are not active repository assets. Historical design material is under `docs/history/flutter-vityod-era/`.
+9. Current release implementation is macOS-first: `packaging/macos/build-app-bundle.sh` builds the app bundle. Linux and Windows package contracts exist, but their Rust build/install automation remains a gap.
+10. Active repository verification is the Rust/workspace gate set documented in [../BUILD-AND-DEV-ENV.md](../BUILD-AND-DEV-ENV.md) and wired by `.github/workflows/verify.yml`.
 
 ## Read Order
 
-1. `../design/Vityo-Product-Spec.md`
-2. `../design/Vityo-Agent-Native-IDE-Architecture.md`
-3. `../design/Vityo-System-Architecture.md`
-4. `../design/Vityo-Implementation-Gaps.md`
-5. `../contracts/ProjectGraphAdapter.md`
-6. `../external/for-pafio/Pafio-Metadata-Contract.md`
-7. `../external/for-styio/Styio-Compile-Run-Contract.md`
-8. `../teams/ADAPTER-CONTRACTS-RUNBOOK.md`
+1. [../design/Vityo-Product-Spec.md](../design/Vityo-Product-Spec.md)
+2. [../design/Vityo-System-Architecture.md](../design/Vityo-System-Architecture.md)
+3. [../design/Vityo-Implementation-Gaps.md](../design/Vityo-Implementation-Gaps.md)
+4. [../governance/SECURITY-AND-SUPPLY-CHAIN.md](../governance/SECURITY-AND-SUPPLY-CHAIN.md)
+5. [../governance/RELEASE-CHECKLIST.md](../governance/RELEASE-CHECKLIST.md)
 
 ## Recovery Baseline
 
 ```bash
-python3 scripts/docs-lifecycle.py refresh
 python3 scripts/docs-index.py --write
+python3 scripts/docs-lifecycle.py validate
 python3 scripts/docs-audit.py
-python3 scripts/repo-hygiene-gate.py --mode tracked
+python3 scripts/vityo.py architecture
 ```

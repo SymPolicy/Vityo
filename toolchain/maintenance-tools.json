@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "project": "Vityo",
-  "last_updated": "2026-10-02",
-  "release_gate": "scripts/release-readiness-gate.py",
+  "last_updated": "2026-12-01",
+  "release_gate": ".github/workflows/verify.yml",
   "policy": {
     "current_state": "current-only",
     "stale_support": "forbidden",
@@ -11,65 +11,6 @@
   },
   "tools": [
     {
-      "id": "release-readiness-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/release-readiness-gate.py",
-      "command": "python3 scripts/release-readiness-gate.py --skip-build",
-      "scope": [
-        "release",
-        "tooling"
-      ]
-    },
-    {
-      "id": "vityo-ide-product-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/vityo-product-gate.py",
-      "command": "python3 scripts/vityo-product-gate.py",
-      "scope": [
-        "product",
-        "ide-quality",
-        "checkpoint"
-      ]
-    },
-    {
-      "id": "ide-product-parity-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/ide-product-parity-gate.py",
-      "command": "python3 scripts/ide-product-parity-gate.py",
-      "scope": [
-        "product",
-        "ide-quality",
-        "parity"
-      ]
-    },
-    {
-      "id": "architecture-boundary-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/architecture_boundary_gate_test.py",
-      "command": "python3 scripts/architecture_boundary_gate_test.py",
-      "scope": [
-        "architecture",
-        "boundary",
-        "dart-layers"
-      ]
-    },
-    {
-      "id": "public-contract-schema-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/public-contract-schema-gate.py",
-      "command": "python3 scripts/public-contract-schema-gate.py",
-      "scope": [
-        "schema",
-        "public-contract",
-        "dart-models"
-      ]
-    },
-    {
       "id": "vityo-delivery",
       "kind": "gate",
       "status": "current",
@@ -77,20 +18,72 @@
       "command": "python3 scripts/vityo.py deliver",
       "scope": [
         "delivery",
-        "testing",
-        "release"
+        "rust"
       ]
     },
     {
-      "id": "vityo-rust-notices",
-      "kind": "maintenance",
+      "id": "architecture-boundaries",
+      "kind": "gate",
       "status": "current",
-      "path": "scripts/vityo_rust_notices.py",
-      "command": "python3 scripts/vityo_rust_notices.py --output build/evidence/rust-third-party-notices.txt",
+      "path": "scripts/check_architecture_boundaries.py",
+      "command": "python3 scripts/check_architecture_boundaries.py",
       "scope": [
-        "dependency",
-        "license",
-        "notices"
+        "architecture",
+        "rust"
+      ]
+    },
+    {
+      "id": "product-line-boundaries",
+      "kind": "gate",
+      "status": "current",
+      "path": "scripts/check_product_line_boundaries.py",
+      "command": "python3 scripts/check_product_line_boundaries.py",
+      "scope": [
+        "architecture",
+        "product-line"
+      ]
+    },
+    {
+      "id": "security-baseline",
+      "kind": "gate",
+      "status": "current",
+      "path": "scripts/check_security_baseline.py",
+      "command": "python3 scripts/check_security_baseline.py",
+      "scope": [
+        "security"
+      ]
+    },
+    {
+      "id": "secret-scan",
+      "kind": "gate",
+      "status": "current",
+      "path": "scripts/secret-scan.py",
+      "command": "python3 scripts/secret-scan.py",
+      "scope": [
+        "security",
+        "privacy"
+      ]
+    },
+    {
+      "id": "github-actions-pin-gate",
+      "kind": "gate",
+      "status": "current",
+      "path": "scripts/github-actions-pin-gate.py",
+      "command": "python3 scripts/github-actions-pin-gate.py --mode enforce",
+      "scope": [
+        "ci",
+        "supply-chain"
+      ]
+    },
+    {
+      "id": "linux-packaging-gate",
+      "kind": "gate",
+      "status": "current",
+      "path": "scripts/check-linux-packaging-gate.py",
+      "command": "python3 scripts/check-linux-packaging-gate.py",
+      "scope": [
+        "packaging",
+        "linux"
       ]
     },
     {
@@ -100,10 +93,19 @@
       "path": "scripts/rust-coverage-gate.py",
       "command": "python3 scripts/rust-coverage-gate.py --product all --report-only --output-dir build/evidence/rust-coverage",
       "scope": [
-        "coverage",
         "rust",
-        "coding-agent",
-        "vityod"
+        "coverage"
+      ]
+    },
+    {
+      "id": "vityo-rust-notices",
+      "kind": "maintenance",
+      "status": "current",
+      "path": "scripts/vityo_rust_notices.py",
+      "command": "python3 scripts/vityo_rust_notices.py --output build/evidence/rust-third-party-notices.txt",
+      "scope": [
+        "rust",
+        "license"
       ]
     },
     {
@@ -114,77 +116,7 @@
       "command": "python3 scripts/vityo_architecture.py --check",
       "scope": [
         "architecture",
-        "source-model",
-        "generated-views"
-      ]
-    },
-    {
-      "id": "project-coverage-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/project-coverage-gate.py",
-      "command": "python3 scripts/project-coverage-gate.py --fail-under 95 --flutter-dir products/vityo_app",
-      "scope": [
-        "coverage",
-        "frontend",
-        "tooling"
-      ]
-    },
-    {
-      "id": "project-coverage-workflow",
-      "kind": "gate",
-      "status": "current",
-      "path": ".github/workflows/project-coverage-gate.yml",
-      "command": "gh workflow run project-coverage-gate.yml",
-      "scope": [
-        "coverage",
-        "ci",
-        "frontend"
-      ]
-    },
-    {
-      "id": "python-coverage-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/python-coverage-gate.py",
-      "command": "python3 scripts/python-coverage-gate.py --fail-under 95",
-      "scope": [
-        "coverage",
-        "python",
-        "tooling"
-      ]
-    },
-    {
-      "id": "repo-hygiene-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/repo-hygiene-gate.py",
-      "command": "python3 scripts/repo-hygiene-gate.py --mode tracked",
-      "scope": [
-        "repository",
-        "source-layout"
-      ]
-    },
-    {
-      "id": "docs-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/docs-gate.sh",
-      "command": "./scripts/docs-gate.sh --mode worktree",
-      "scope": [
-        "docs",
-        "delivery"
-      ]
-    },
-    {
-      "id": "team-docs-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/team-docs-gate.py",
-      "command": "python3 scripts/team-docs-gate.py",
-      "scope": [
-        "docs",
-        "ownership"
+        "docs"
       ]
     },
     {
@@ -194,8 +126,7 @@
       "path": "scripts/docs-index.py",
       "command": "python3 scripts/docs-index.py --write",
       "scope": [
-        "docs",
-        "index"
+        "docs"
       ]
     },
     {
@@ -203,10 +134,9 @@
       "kind": "maintenance",
       "status": "current",
       "path": "scripts/docs-lifecycle.py",
-      "command": "python3 scripts/docs-lifecycle.py",
+      "command": "python3 scripts/docs-lifecycle.py validate",
       "scope": [
-        "docs",
-        "lifecycle"
+        "docs"
       ]
     },
     {
@@ -216,223 +146,75 @@
       "path": "scripts/docs-audit.py",
       "command": "python3 scripts/docs-audit.py",
       "scope": [
-        "docs",
-        "audit"
+        "docs"
       ]
     },
     {
-      "id": "ecosystem-cli-doc-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/ecosystem-cli-doc-gate.py",
-      "command": "python3 scripts/ecosystem-cli-doc-gate.py",
-      "scope": [
-        "ecosystem",
-        "contract-docs"
-      ]
-    },
-    {
-      "id": "language-fixture-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/language-fixture-gate.sh",
-      "command": "./scripts/language-fixture-gate.sh --flutter-dir products/vityo_app",
-      "scope": [
-        "language",
-        "fixture"
-      ]
-    },
-    {
-      "id": "flutter-analyze",
+      "id": "cargo-clippy",
       "kind": "verification",
       "status": "current",
-      "path": "products/vityo_app/analysis_options.yaml",
-      "command": "cd products/vityo_app && flutter analyze",
+      "path": "products/vityo_app/Cargo.toml",
+      "command": "cargo clippy --manifest-path products/vityo_app/Cargo.toml --workspace --all-targets -- -D warnings",
       "scope": [
-        "frontend",
+        "rust",
         "static-analysis"
       ]
     },
     {
-      "id": "flutter-test",
+      "id": "cargo-test",
       "kind": "verification",
       "status": "current",
-      "path": "products/vityo_app/pubspec.yaml",
-      "command": "cd products/vityo_app && flutter test",
+      "path": "products/vityo_app/Cargo.toml",
+      "command": "cargo test --manifest-path products/vityo_app/Cargo.toml --workspace",
       "scope": [
-        "frontend",
+        "rust",
         "test"
       ]
     },
     {
-      "id": "prototype-governance",
-      "kind": "gate",
-      "status": "current",
-      "path": "prototype/scripts/check-prototype-governance.mjs",
-      "command": "cd prototype && npm run governance",
-      "scope": [
-        "prototype",
-        "manifest"
-      ]
-    },
-    {
-      "id": "prototype-editor-selftest",
-      "kind": "gate",
-      "status": "current",
-      "path": "prototype/scripts/check-editor-load.mjs",
-      "command": "cd prototype && npm run selftest:editor",
-      "scope": [
-        "prototype",
-        "editor"
-      ]
-    },
-    {
-      "id": "flutter-web-preview",
-      "kind": "server",
-      "status": "current",
-      "path": "scripts/serve-flutter-web-preview.sh",
-      "command": "./scripts/serve-flutter-web-preview.sh",
-      "scope": [
-        "frontend",
-        "preview"
-      ]
-    },
-    {
-      "id": "bootstrap-workspace",
-      "kind": "bootstrap",
-      "status": "current",
-      "path": "scripts/bootstrap-workspace.sh",
-      "command": "./scripts/bootstrap-workspace.sh",
-      "scope": [
-        "workspace",
-        "setup"
-      ]
-    },
-    {
-      "id": "bootstrap-dev-env-linux",
-      "kind": "bootstrap",
-      "status": "current",
-      "path": "scripts/bootstrap-dev-env.sh",
-      "command": "./scripts/bootstrap-dev-env.sh",
-      "scope": [
-        "linux",
-        "setup"
-      ]
-    },
-    {
-      "id": "bootstrap-dev-env-macos",
-      "kind": "bootstrap",
-      "status": "current",
-      "path": "scripts/bootstrap-dev-env-macos.sh",
-      "command": "./scripts/bootstrap-dev-env-macos.sh",
-      "scope": [
-        "macos",
-        "setup"
-      ]
-    },
-    {
-      "id": "bootstrap-dev-env-windows",
-      "kind": "bootstrap",
-      "status": "current",
-      "path": "scripts/bootstrap-dev-env-windows.ps1",
-      "command": "pwsh scripts/bootstrap-dev-env-windows.ps1",
-      "scope": [
-        "windows",
-        "setup"
-      ]
-    },
-    {
-      "id": "android-sdk-profile",
-      "kind": "profile",
-      "status": "current",
-      "path": "scripts/android-sdk-profile.sh",
-      "command": "./scripts/android-sdk-profile.sh list",
-      "scope": [
-        "android",
-        "toolchain"
-      ]
-    },
-    {
-      "id": "apple-platform-profile",
-      "kind": "profile",
-      "status": "current",
-      "path": "scripts/apple-platform-profile.sh",
-      "command": "./scripts/apple-platform-profile.sh list",
-      "scope": [
-        "macos",
-        "ios",
-        "toolchain"
-      ]
-    },
-    {
-      "id": "verify-android-device",
+      "id": "coding-agent-cargo-test",
       "kind": "verification",
       "status": "current",
-      "path": "scripts/verify-android-device.sh",
-      "command": "./scripts/verify-android-device.sh",
+      "path": "products/vityo_coding_agent/Cargo.toml",
+      "command": "cargo test --manifest-path products/vityo_coding_agent/Cargo.toml",
       "scope": [
-        "android",
-        "device"
+        "rust",
+        "agent",
+        "test"
       ]
     },
     {
-      "id": "verify-apple-device",
-      "kind": "verification",
+      "id": "vityo-toolchains",
+      "kind": "maintenance",
       "status": "current",
-      "path": "scripts/verify-apple-device.sh",
-      "command": "./scripts/verify-apple-device.sh",
+      "path": "scripts/vityo_toolchains.py",
+      "command": "python3 scripts/vityo_toolchains.py --help",
       "scope": [
-        "ios",
+        "toolchain",
+        "external-cli"
+      ]
+    },
+    {
+      "id": "macos-signing",
+      "kind": "maintenance",
+      "status": "current",
+      "path": "scripts/vityo_macos_signing.py",
+      "command": "python3 scripts/vityo_macos_signing.py --help",
+      "scope": [
         "macos",
-        "device"
+        "signing"
       ]
     },
     {
-      "id": "dependency-policy-gate",
+      "id": "cargo-deny",
       "kind": "gate",
       "status": "current",
-      "path": "scripts/dependency-policy-gate.py",
-      "command": "python3 scripts/dependency-policy-gate.py",
+      "path": "products/vityo_app/deny.toml",
+      "command": "cargo deny --manifest-path products/vityo_app/Cargo.toml check && cargo deny --manifest-path products/vityo_coding_agent/Cargo.toml check",
       "scope": [
-        "dependency",
-        "security",
-        "policy"
-      ]
-    },
-    {
-      "id": "github-actions-pin-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/github-actions-pin-gate.py",
-      "command": "python3 scripts/github-actions-pin-gate.py --mode audit",
-      "scope": [
-        "ci",
-        "security",
-        "supply-chain"
-      ]
-    },
-    {
-      "id": "import-boundary-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/import-boundary-gate.py",
-      "command": "python3 scripts/import-boundary-gate.py",
-      "scope": [
-        "architecture",
-        "boundary",
-        "imports"
-      ]
-    },
-    {
-      "id": "performance-gate",
-      "kind": "gate",
-      "status": "current",
-      "path": "scripts/performance-gate.py",
-      "command": "python3 scripts/performance-gate.py",
-      "scope": [
-        "performance",
-        "benchmark",
-        "regression"
+        "rust",
+        "supply-chain",
+        "license"
       ]
     }
   ],
@@ -442,113 +224,122 @@
       "status": "current",
       "backing_tools": [
         "vityo-delivery",
-        "project-coverage-gate",
-        "project-coverage-workflow",
-        "release-readiness-gate",
-        "vityo-ide-product-gate",
-        "ide-product-parity-gate",
-        "architecture-boundary-gate",
-        "import-boundary-gate",
-        "public-contract-schema-gate",
-        "dependency-policy-gate",
-        "github-actions-pin-gate",
-        "vityo-architecture",
+        "cargo-clippy",
+        "cargo-test",
+        "coding-agent-cargo-test",
+        "linux-packaging-gate",
+        "macos-signing",
         "rust-coverage-gate",
-        "vityo-rust-notices"
+        "vityo-rust-notices",
+        "cargo-deny"
       ]
     },
     {
       "id": "docs-delivery-maintenance",
       "status": "current",
       "backing_tools": [
-        "docs-gate",
-        "team-docs-gate",
         "docs-index",
         "docs-lifecycle",
         "docs-audit",
-        "ecosystem-cli-doc-gate",
-        "python-coverage-gate",
-        "vityo-architecture",
+        "vityo-architecture"
+      ]
+    },
+    {
+      "id": "rust-workspace-maintenance",
+      "status": "current",
+      "backing_tools": [
+        "cargo-clippy",
+        "cargo-test",
+        "architecture-boundaries",
+        "product-line-boundaries",
         "rust-coverage-gate",
-        "vityo-rust-notices"
-      ]
-    },
-    {
-      "id": "frontend-shell-maintenance",
-      "status": "current",
-      "backing_tools": [
-        "flutter-analyze",
-        "flutter-test",
-        "project-coverage-gate",
-        "project-coverage-workflow",
-        "flutter-web-preview"
-      ]
-    },
-    {
-      "id": "prototype-experience-maintenance",
-      "status": "current",
-      "backing_tools": [
-        "prototype-governance",
-        "prototype-editor-selftest"
-      ]
-    },
-    {
-      "id": "language-service-maintenance",
-      "status": "current",
-      "backing_tools": [
-        "language-fixture-gate",
-        "flutter-test"
-      ]
-    },
-    {
-      "id": "platform-toolchain-maintenance",
-      "status": "current",
-      "backing_tools": [
-        "android-sdk-profile",
-        "apple-platform-profile",
-        "verify-android-device",
-        "verify-apple-device"
-      ]
-    },
-    {
-      "id": "environment-bootstrap-maintenance",
-      "status": "current",
-      "backing_tools": [
-        "bootstrap-workspace",
-        "bootstrap-dev-env-linux",
-        "bootstrap-dev-env-macos",
-        "bootstrap-dev-env-windows"
+        "vityo-rust-notices",
+        "cargo-deny"
       ]
     },
     {
       "id": "repository-policy-maintenance",
       "status": "current",
       "backing_tools": [
-        "repo-hygiene-gate",
-        "python-coverage-gate",
-        "release-readiness-gate",
-        "dependency-policy-gate",
+        "security-baseline",
+        "secret-scan",
         "github-actions-pin-gate",
-        "performance-gate",
-        "rust-coverage-gate",
-        "vityo-rust-notices"
+        "cargo-deny"
       ]
     }
   ],
   "modules": [
     {
-      "id": "coordination",
+      "id": "desktop-client",
       "status": "current",
-      "runbook": "docs/teams/COORDINATION-RUNBOOK.md",
       "owned_paths": [
-        "docs/teams/"
+        "products/vityo_app/crates/vityo-app/",
+        "products/vityo_app/crates/vityo-workbench/",
+        "products/vityo_app/crates/vityo-editor/",
+        "products/vityo_app/crates/vityo-flow/",
+        "products/vityo_app/crates/vityo-ui/",
+        "products/vityo_app/crates/vityo-theme/"
       ],
       "maintenance_tools": [
-        "vityo-delivery"
+        "cargo-clippy",
+        "cargo-test",
+        "architecture-boundaries",
+        "cargo-deny"
       ],
       "skills": [
-        "release-operations",
-        "repository-policy-maintenance"
+        "rust-workspace-maintenance"
+      ]
+    },
+    {
+      "id": "workspace-runtime",
+      "status": "current",
+      "owned_paths": [
+        "products/vityo_app/crates/vityo-kernel/",
+        "products/vityo_app/crates/vityo-workspace/",
+        "products/vityo_app/crates/vityo-runtime/",
+        "products/vityo_app/crates/vityo-core/",
+        "products/vityo_app/crates/vityo-agent-host/"
+      ],
+      "maintenance_tools": [
+        "cargo-clippy",
+        "cargo-test",
+        "architecture-boundaries"
+      ],
+      "skills": [
+        "rust-workspace-maintenance"
+      ]
+    },
+    {
+      "id": "coding-agent",
+      "status": "current",
+      "owned_paths": [
+        "products/vityo_coding_agent/",
+        "packages/vityo_agent_protocol/"
+      ],
+      "maintenance_tools": [
+        "coding-agent-cargo-test",
+        "product-line-boundaries",
+        "cargo-deny"
+      ],
+      "skills": [
+        "rust-workspace-maintenance"
+      ]
+    },
+    {
+      "id": "release-packaging",
+      "status": "current",
+      "owned_paths": [
+        "packaging/",
+        "docs/release/"
+      ],
+      "maintenance_tools": [
+        "linux-packaging-gate",
+        "macos-signing",
+        "vityo-rust-notices",
+        "cargo-deny"
+      ],
+      "skills": [
+        "release-operations"
       ]
     },
     {
@@ -560,163 +351,16 @@
         "toolchain/"
       ],
       "maintenance_tools": [
-        "docs-gate",
-        "team-docs-gate",
         "docs-index",
         "docs-lifecycle",
         "docs-audit",
-        "repo-hygiene-gate",
-        "project-coverage-gate",
-        "project-coverage-workflow",
-        "python-coverage-gate",
-        "dependency-policy-gate",
-        "github-actions-pin-gate",
-        "import-boundary-gate",
-        "performance-gate",
         "vityo-architecture",
-        "rust-coverage-gate",
-        "vityo-rust-notices"
+        "security-baseline",
+        "secret-scan",
+        "github-actions-pin-gate"
       ],
       "skills": [
         "docs-delivery-maintenance",
-        "repository-policy-maintenance"
-      ]
-    },
-    {
-      "id": "shell-editor",
-      "status": "current",
-      "owned_paths": [
-        "products/vityo_app/lib/src/app/",
-        "products/vityo_app/lib/src/view_ide/editor/",
-        "products/vityo_app/lib/src/view_render/shell/",
-        "prototype/"
-      ],
-      "maintenance_tools": [
-        "flutter-analyze",
-        "flutter-test",
-        "prototype-governance",
-        "prototype-editor-selftest",
-        "flutter-web-preview"
-      ],
-      "skills": [
-        "frontend-shell-maintenance",
-        "prototype-experience-maintenance",
-        "language-service-maintenance"
-      ]
-    },
-    {
-      "id": "runtime-agent",
-      "status": "current",
-      "owned_paths": [
-        "products/vityo_app/lib/src/view_ide/runtime/",
-        "products/vityo_app/lib/src/ide/agent_client/",
-        "products/vityo_app/lib/src/ide/workbench/agent_collaboration/",
-        "products/vityo_app/lib/src/view_render/runtime/",
-        "products/vityo_app/lib/src/presentation/agent_workbench/",
-        "packages/vityo_agent_protocol/",
-        "products/vityo_coding_agent/",
-        "products/vityo_app/native/vityod/"
-      ],
-      "maintenance_tools": [
-        "flutter-analyze",
-        "flutter-test",
-        "vityo-delivery",
-        "rust-coverage-gate",
-        "vityo-rust-notices"
-      ],
-      "skills": [
-        "frontend-shell-maintenance",
-        "release-operations"
-      ]
-    },
-    {
-      "id": "module-platform",
-      "status": "current",
-      "runbook": "docs/teams/MODULE-PLATFORM-RUNBOOK.md",
-      "owned_paths": [
-        "products/vityo_app/lib/src/view_ide/module_host/",
-        "products/vityo_app/lib/src/view_ide/platform/",
-        "products/vityo_app/assets/module_manifests/",
-        "products/vityo_app/assets/capability_matrices/",
-        "products/vityo_app/android/",
-        "products/vityo_app/ios/",
-        "products/vityo_app/linux/",
-        "products/vityo_app/macos/",
-        "products/vityo_app/windows/",
-        "products/vityo_app/web/"
-      ],
-      "maintenance_tools": [
-        "android-sdk-profile",
-        "apple-platform-profile",
-        "verify-android-device",
-        "verify-apple-device",
-        "flutter-test"
-      ],
-      "skills": [
-        "platform-toolchain-maintenance",
-        "frontend-shell-maintenance"
-      ]
-    },
-    {
-      "id": "adapter-contracts",
-      "status": "current",
-      "runbook": "docs/teams/ADAPTER-CONTRACTS-RUNBOOK.md",
-      "owned_paths": [
-        "products/vityo_app/lib/src/view_ide/backend_toolchain/",
-        "products/vityo_app/lib/src/integration/",
-        "docs/contracts/",
-        "docs/external/"
-      ],
-      "maintenance_tools": [
-        "ecosystem-cli-doc-gate",
-        "repo-hygiene-gate",
-        "flutter-test",
-        "import-boundary-gate"
-      ],
-      "skills": [
-        "docs-delivery-maintenance",
-        "repository-policy-maintenance"
-      ]
-    },
-    {
-      "id": "theme-ux",
-      "status": "current",
-      "runbook": "docs/teams/THEME-UX-RUNBOOK.md",
-      "owned_paths": [
-        "products/vityo_app/lib/src/view_render/theme/",
-        "products/vityo_app/lib/src/view_render/platform/",
-        "prototype/editor-styles/",
-        "prototype/styles.css"
-      ],
-      "maintenance_tools": [
-        "flutter-analyze",
-        "flutter-test",
-        "prototype-governance",
-        "prototype-editor-selftest"
-      ],
-      "skills": [
-        "frontend-shell-maintenance",
-        "prototype-experience-maintenance"
-      ]
-    },
-    {
-      "id": "foundation-environment",
-      "status": "current",
-      "owned_paths": [
-        "products/vityo_app/lib/src/view_ide/foundation/",
-        "products/vityo_app/lib/src/view_ide/environment/",
-        "docker/",
-        ".devcontainer/"
-      ],
-      "maintenance_tools": [
-        "bootstrap-workspace",
-        "bootstrap-dev-env-linux",
-        "bootstrap-dev-env-macos",
-        "bootstrap-dev-env-windows",
-        "vityo-delivery"
-      ],
-      "skills": [
-        "environment-bootstrap-maintenance",
         "repository-policy-maintenance"
       ]
     }

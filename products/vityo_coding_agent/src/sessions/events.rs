@@ -568,8 +568,7 @@ impl SessionRecovery {
         }
         let mut projection = checkpoint.projection.clone();
         let projector = SessionProjector::new(self.max_hot_events).expect("validated limit");
-        let mut replayed = 0;
-        for event in event_tail {
+        for (replayed, event) in event_tail.into_iter().enumerate() {
             if replayed >= self.max_replay_events {
                 return RecoveredSession {
                     status: SessionRecoveryStatus::ReplayLimitExceeded,
@@ -596,7 +595,6 @@ impl SessionRecovery {
             projection = projector
                 .project(&checkpoint.session_id, [event], Some(projection), [])
                 .expect("event validated above");
-            replayed += 1;
         }
         projection = projector
             .project(

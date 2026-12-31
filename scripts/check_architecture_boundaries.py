@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Rust GPUI crate layering and permanent prototype assets."""
+"""Validate Rust GPUI crate layering."""
 
 from __future__ import annotations
 
@@ -76,9 +76,6 @@ def check_architecture_boundaries() -> list[str]:
             forbidden = sorted(names & {"vityo-workbench", "vityo-app"})
             if forbidden:
                 errors.append(f"{relative}: vityo-ui has forbidden dependencies: {', '.join(forbidden)}")
-    for prototype in (REPO_ROOT / "prototype" / "index.html", REPO_ROOT / "prototype" / "editor.html"):
-        if not prototype.is_file():
-            errors.append(f"missing permanent prototype asset: {prototype.relative_to(REPO_ROOT).as_posix()}")
     return errors
 
 

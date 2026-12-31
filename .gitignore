@@ -37,7 +37,6 @@ node_modules/
 
 # Generated artifacts and build outputs
 **/.artifacts/
-**/.dart_tool/
 **/.gradle/
 **/.next/
 **/.nuxt/
@@ -81,8 +80,8 @@ docs/audit/defects/
 !products/vityo_app/test/**/*.tmp
 !products/vityo_app/test/**/*.log
 
-# Better Plan runtime lock state is host-local; never commit it.
-**/.better-plan.lock
+# Hidden lock files are runtime state, not repository source.
+**/.*.lock
 
 # Ephemeral browser-tool captures are host-local state.
 products/vityo_app/.playwright-cli/
@@ -97,7 +96,6 @@ products/vityo_app/.playwright-cli/
 /artifacts/
 /docs/review/interactive-editor-input/*.png
 /docs/review/interactive-editor-input/*.jpg
-/prototype/*.png
 
 # Generated diagnostics and test-failure dumps must never enter an
 # outgoing range; they are mirrored by scripts/vityo_privacy.py exclusions.

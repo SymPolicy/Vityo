@@ -22,7 +22,7 @@ use crate::{
     protocol::types::VITYO_WORKSPACE_CHANGE_PROPOSAL,
 };
 
-use super::operations::SessionOperations;
+use super::operations::{ClientCapabilities, SessionOperations};
 
 const AGENT_NAME: &str = "vityo-coding-agent";
 const AGENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -41,14 +41,6 @@ struct HostState {
     application: Arc<AgentApplication>,
     negotiated: RwLock<Option<ClientCapabilities>>,
     sessions: Mutex<HashMap<String, Arc<ActiveSession>>>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct ClientCapabilities {
-    filesystem_read: bool,
-    filesystem_write: bool,
-    terminal: bool,
-    workspace_change_proposal: bool,
 }
 
 struct ActiveSession {
@@ -129,10 +121,7 @@ impl AcpHost {
                         session_id.clone(),
                         request.cwd.clone(),
                         request.additional_directories.clone(),
-                        capabilities.filesystem_read,
-                        capabilities.filesystem_write,
-                        capabilities.terminal,
-                        capabilities.workspace_change_proposal,
+                        capabilities,
                         Vec::new(),
                     ) {
                         Ok(operations) => operations,
@@ -204,10 +193,7 @@ impl AcpHost {
                         session_id.clone(),
                         request.cwd,
                         request.additional_directories,
-                        capabilities.filesystem_read,
-                        capabilities.filesystem_write,
-                        capabilities.terminal,
-                        capabilities.workspace_change_proposal,
+                        capabilities,
                         restored_grants,
                     ) {
                         Ok(operations) => operations,
@@ -249,15 +235,15 @@ impl AcpHost {
             .on_receive_request(
                 async move |request: CloseSessionRequest, responder, _connection| {
                     let session_id = request.session_id.0.to_string();
-                    if let Some(session) = close_session_state
+                    let session = close_session_state
                         .sessions
                         .lock()
                         .await
-                        .remove(&session_id)
+                        .remove(&session_id);
+                    if let Some(session) = session
+                        && let Some(active) = session.active_prompt.lock().await.take()
                     {
-                        if let Some(active) = session.active_prompt.lock().await.take() {
-                            active.cancellation.cancel();
-                        }
+                        active.cancellation.cancel();
                     }
                     responder.respond(CloseSessionResponse::new())
                 },

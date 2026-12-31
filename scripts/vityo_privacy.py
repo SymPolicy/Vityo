@@ -37,121 +37,13 @@ EXCLUDED_SUFFIXES = {".log", ".trace", ".jsonl"}
 PLACEHOLDER_HOME_ACCOUNTS = {"example", "fixture", "username", "yourname"}
 PLACEHOLDER_SECRET_VALUES = {"0", "x"}
 PLACEHOLDER_MARKERS = ("example", "placeholder", "synthetic fixture")
-# Intentional examples are tied to an exact source owner, detection rule, and
-# semantic source marker. This preserves useful redaction/path fixtures without
-# exempting an entire directory or relying on fragile line numbers.
+# Intentional fixture exceptions are exact source-owner, rule, and semantic-source
+# tuples. The current repository has no checked-in intentional home-path or
+# credential fixtures; add one only with the fixture, rule, and justification
+# in the same reviewed change.
 INTENTIONAL_FIXTURE_RULES: tuple[
     tuple[str, str, re.Pattern[str], str], ...
-] = (
-    (
-        "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md",
-        "Unix home-directory path",
-        re.compile(r"Pattern-based redaction for:.*POSIX home paths"),
-        "The security specification documents Unix path-redaction coverage.",
-    ),
-    (
-        "docs/governance/SECURITY-AND-SUPPLY-CHAIN.md",
-        "Windows user-profile path",
-        re.compile(r"Pattern-based redaction for:.*Windows user paths"),
-        "The security specification documents Windows path-redaction coverage.",
-    ),
-    (
-        "products/vityo_app/test/extension_marketplace_test.dart",
-        "Windows user-profile path",
-        re.compile(r"homePath\s*:\s*r?['\"]C:\\Users\\[^\\]+\\"),
-        "Injected platform facts use a synthetic root for marketplace behavior.",
-    ),
-    (
-        "products/vityo_app/test/file_system_manager_test.dart",
-        "Windows user-profile path",
-        re.compile(r"normalizePath\(r['\"]C:\\Users\\[^\\]+\\app\\m\.styio"),
-        "A synthetic Windows path exercises drive and dot-dot normalization.",
-    ),
-    (
-        "products/vityo_app/test/foundation_test.dart",
-        "Unix home-directory path",
-        re.compile(r"homePath\s*:\s*['\"]/(?:home|Users)/[^/'\"]+['\"]"),
-        "Injected ResourceFacts use a synthetic home root for resource mapping.",
-    ),
-    (
-        "products/vityo_app/test/foundation_test.dart",
-        "Unix home-directory path",
-        re.compile(r"/\.local/share/vityo/data/platform-context"),
-        "An expected app-data path in the ResourceFacts mapping fixture.",
-    ),
-    (
-        "products/vityo_app/test/foundation_test.dart",
-        "Unix home-directory path",
-        re.compile(r"/\.cache/vityo/workspace-cache/workspace/demo_workspace/language-index"),
-        "An expected workspace-cache path in the ResourceFacts mapping fixture.",
-    ),
-    (
-        "products/vityo_app/test/foundation_test.dart",
-        "Unix home-directory path",
-        re.compile(r"ResourceFacts\.linuxDebianArm\(homePath:"),
-        "Injected ResourceFacts use a synthetic home root for persistence coverage.",
-    ),
-    (
-        "products/vityo_app/test/observable_graph_surface_test.dart",
-        "Unix home-directory path",
-        re.compile(r"textContaining\('/(?:Users|home)/'\),\s*findsNothing"),
-        "Negative assertions verify the observable graph surface never renders home-directory paths.",
-    ),
-    (
-        "products/vityo_app/test/platform_context_test.dart",
-        "Windows user-profile path",
-        re.compile(r"['\"]homePath['\"]\s*:\s*r?['\"]C:\\Users\\[^\\]+"),
-        "A serialized platform-context fixture contains an inert home-root field.",
-    ),
-    (
-        "products/vityo_app/test/secret_redaction_test.dart",
-        "literal authorization header",
-        re.compile(r"Authorization\s*:\s*(?:Bearer|Basic)\s+"),
-        "The log-redaction test supplies an inert synthetic header value.",
-    ),
-    (
-        "products/vityo_app/test/secret_redaction_test.dart",
-        "OpenAI-style API key",
-        re.compile(r"OPENAI_API_KEY\s*=|isNot\(contains\(['\"]sk-"),
-        "The log-redaction test supplies or checks an inert synthetic provider key.",
-    ),
-    (
-        "products/vityo_app/test/secret_redaction_test.dart",
-        "Unix home-directory path",
-        re.compile(r"(?:['\"]path\s+/(?:home|Users)/|isNot\(contains\(|['\"]path['\"]\s*:)"),
-        "The log-redaction test supplies or checks a synthetic Unix path field.",
-    ),
-    (
-        "products/vityo_app/test/secret_redaction_test.dart",
-        "Windows user-profile path",
-        re.compile(r"windows [A-Z]:\\Users\\|isNot\(contains\(r?['\"][A-Z]:\\Users\\"),
-        "The log-redaction test supplies or checks a synthetic Windows path field.",
-    ),
-    (
-        "products/vityo_app/test/workspace_file_index_test.dart",
-        "Unix home-directory path",
-        re.compile(r"workspaceRoot:\s*['\"]/(?:home|Users)/[^/'\"]+['\"]"),
-        "A generic virtual workspace root drives file-index fixture construction.",
-    ),
-    (
-        "products/vityo_app/test/workspace_file_index_test.dart",
-        "Unix home-directory path",
-        re.compile(r"path:\s*['\"]/(?:home|Users)/[^/'\"]+/src/(?:main|utils)\.sty"),
-        "A generic virtual file path drives file-index fixture construction.",
-    ),
-    (
-        "products/vityo_app/test/system_compatibility_managers_test.dart",
-        "Windows user-profile path",
-        re.compile(r"['\"]USERPROFILE['\"]\s*:\s*r?['\"]C:\\Users\\[^\\]+"),
-        "Injected system environment contains a synthetic user-profile path.",
-    ),
-    (
-        "products/vityo_app/test/system_compatibility_managers_test.dart",
-        "Windows user-profile path",
-        re.compile(r"resource\.homePath,\s*r?['\"]C:\\Users\\[^\\]+"),
-        "The expected resource model preserves the synthetic profile-root fixture.",
-    ),
-)
+] = ()
 SECRET_RULES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     (
         "GitHub classic token",

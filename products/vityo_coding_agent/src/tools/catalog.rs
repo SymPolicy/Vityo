@@ -326,14 +326,13 @@ impl ToolSchema {
                     return Err(ToolSchemaError::ValueTypeMismatch);
                 };
                 let properties = schema.get("properties").and_then(Value::as_object);
-                if let Some(required) = schema.get("required").and_then(Value::as_array) {
-                    if required
+                if let Some(required) = schema.get("required").and_then(Value::as_array)
+                    && required
                         .iter()
                         .filter_map(Value::as_str)
                         .any(|name| !object.contains_key(name))
-                    {
-                        return Err(ToolSchemaError::MissingRequiredProperty);
-                    }
+                {
+                    return Err(ToolSchemaError::MissingRequiredProperty);
                 }
                 if schema.get("additionalProperties") == Some(&Value::Bool(false))
                     && object.keys().any(|name| {

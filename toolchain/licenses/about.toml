@@ -21,3 +21,16 @@ ignore-dev-dependencies = false
 ignore-transitive-dependencies = false
 
 private = { ignore = true }
+
+# Match the desktop cargo-deny policy only for the crates in the locked graph.
+[cbindgen]
+accepted = ["MPL-2.0"]
+
+[dwrote]
+accepted = ["MPL-2.0"]
+
+[option-ext]
+accepted = ["MPL-2.0"]
+
+[notify]
+accepted = ["CC0-1.0"]

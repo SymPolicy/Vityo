@@ -39,12 +39,14 @@ struct TerminalAdapter {
     operation: TerminalOperation,
 }
 
+type TerminalTool = (ToolDescriptor, Arc<dyn ToolAdapter>);
+
 /// Creates adapters for the five standard ACP terminal lifecycle requests.
 pub(crate) fn build_terminal_tools(
     connection: ConnectionTo<Client>,
     session_id: String,
     cwd: PathBuf,
-) -> Result<Vec<(ToolDescriptor, Arc<dyn ToolAdapter>)>, ToolSchemaError> {
+) -> Result<Vec<TerminalTool>, ToolSchemaError> {
     let definitions = [
         (
             "terminal/create",

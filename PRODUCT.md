@@ -33,6 +33,6 @@ cargo build --manifest-path products/vityo_app/Cargo.toml --bin vityo
 
 The macOS packaging command builds both `vityo` and `vityo-coding-agent`, assembles `products/vityo_app/target/release/Vityo.app`, generates `Vityo.icns` when Apple icon tools are available, and ad-hoc signs the bundle for local launch.
 
-## Permanent Prototype Asset
+## Retired Prototype
 
-`prototype/` is a permanent independent source asset. It is not the production client and must not be removed as part of application cleanup or migration.
+The handwritten JavaScript prototype is retired from this repository by owner decision and archived outside the repository as an independent project. It is not the production client and must not be restored as an in-repository asset.

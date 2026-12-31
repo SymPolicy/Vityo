@@ -50,7 +50,7 @@ without an Agent.
     permissions, changes, and validation receipts.
 11. `Agent Workbench` is the product capability. `Agent Panel` may name one concrete UI surface but
     does not define product scope or runtime ownership.
-12. The two Better Plan directories remain independent engineering delivery tracks. They must not
+12. The two internal planning directories remain independent engineering delivery tracks. They must not
     be described as two public products.
 
 ## Consequences

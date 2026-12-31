@@ -68,8 +68,8 @@ class RustCoverageGateTest(unittest.TestCase):
             calls.append(command)
             self.assertEqual(cwd, self.root)
             self.assertFalse(check)
-            product = "coding-agent" if "products/vityo_coding_agent/Cargo.toml" in command else "vityod"
-            source = "src/lib.rs" if product == "coding-agent" else "crates/vityod/src/main.rs"
+            product = "coding-agent" if "products/vityo_coding_agent/Cargo.toml" in command else "vityo-app"
+            source = "src/lib.rs" if product == "coding-agent" else "crates/vityo-app/src/main.rs"
             output_path = command[command.index("--output-path") + 1]
             destination = self.root / output_path
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -223,13 +223,13 @@ class RustCoverageGateTest(unittest.TestCase):
         self.assertIn("cargo-llvm-cov is required", stderr.getvalue())
 
     def test_missing_locked_workspace_inputs_fail_before_running_tests(self) -> None:
-        manifest = self.root / self.gate.PRODUCTS["vityod"]["manifest"]
+        manifest = self.root / self.gate.PRODUCTS["vityo-app"]["manifest"]
         manifest.with_name("Cargo.lock").unlink()
         with mock.patch.object(self.gate.shutil, "which", return_value="/tool/bin/tool"):
             with mock.patch.object(self.gate.subprocess, "run") as run:
                 stderr = io.StringIO()
                 with redirect_stderr(stderr):
-                    result = self.gate.collect_product("vityod", self.output_dir, [])
+                    result = self.gate.collect_product("vityo-app", self.output_dir, [])
 
         self.assertEqual(result, 2)
         self.assertEqual(run.call_count, 0)
@@ -280,9 +280,9 @@ class RustCoverageGateTest(unittest.TestCase):
             ),
         )
         self._write_report(
-            "vityod",
+            "vityo-app",
             lcov_record(
-                self._first_party_path("vityod", "crates/vityod/src/main.rs"),
+                self._first_party_path("vityo-app", "crates/vityo-app/src/main.rs"),
                 [(1, 1), (2, 0), (3, 0)],
             ),
         )
@@ -301,12 +301,12 @@ class RustCoverageGateTest(unittest.TestCase):
                             required_modules=[],
                         )
 
-        # The arithmetic mean exceeds 40%, but vityod is evaluated independently.
+        # The arithmetic mean exceeds 40%, but vityo-app is evaluated independently.
         self.assertEqual(result, 1)
         report = stdout.getvalue()
         self.assertIn("coding-agent: 50.00% lines (2/4); 2 uncovered", report)
-        self.assertIn("vityod: 33.33% lines (1/3); 2 uncovered", report)
-        self.assertIn("vityod is below the requested 40% floor", stderr.getvalue())
+        self.assertIn("vityo-app: 33.33% lines (1/3); 2 uncovered", report)
+        self.assertIn("vityo-app is below the requested 40% floor", stderr.getvalue())
 
     def test_reports_fail_for_missing_malformed_zero_and_under_floor_coverage(self) -> None:
         stderr = io.StringIO()
@@ -385,15 +385,15 @@ class RustCoverageGateTest(unittest.TestCase):
 
     def test_optional_threshold_has_no_implicit_percentage_floor(self) -> None:
         self._write_report(
-            "vityod",
+            "vityo-app",
             lcov_record(
-                self._first_party_path("vityod", "crates/vityod/src/main.rs"),
+                self._first_party_path("vityo-app", "crates/vityo-app/src/main.rs"),
                 [(1, 1), *[(line, 0) for line in range(2, 102)]],
             ),
         )
         with redirect_stdout(io.StringIO()):
             result = self.gate.evaluate_product(
-                "vityod", self.output_dir, fail_under=None, required_modules=[]
+                "vityo-app", self.output_dir, fail_under=None, required_modules=[]
             )
         self.assertEqual(result, 0)
 
@@ -535,10 +535,10 @@ class RustCoverageGateTest(unittest.TestCase):
                         self.gate.main(arguments)
                 self.assertEqual(raised.exception.code, 2)
 
-    def test_gate_rejects_zero_floor_and_module_roots_for_vityod(self) -> None:
+    def test_gate_rejects_zero_floor_and_module_roots_for_vityo_app(self) -> None:
         for product, threshold, modules in (
-            ("vityod", 0, []),
-            ("vityod", None, [self.gate.parse_module_requirement("REQ=src/main.rs")]),
+            ("vityo-app", 0, []),
+            ("vityo-app", None, [self.gate.parse_module_requirement("REQ=src/main.rs")]),
         ):
             stderr = io.StringIO()
             with redirect_stderr(stderr):

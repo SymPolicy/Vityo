@@ -25,8 +25,8 @@ session event/effect journals, host-authorized ACP filesystem and terminal opera
 cancellation, and the revision-bound Vityo proposal extension. ACP stdio is also the GUI-independent
 control surface; there is no separate headless CLI.
 
-The provider adapter uses the pinned `async-openai` 0.42.1 chat-completion surface with native TLS and
-requires HTTPS in production. A nonsecret `provider.json` selects the compatible endpoint, model,
+The provider adapter uses the pinned `async-openai` 0.42.1 chat types, `reqwest` with native TLS,
+and `eventsource-stream2` for server-sent events. Production requests require HTTPS. A nonsecret `provider.json` selects the compatible endpoint, model,
 limits, and a native credential-store reference; `--session-dir` is a separate required absolute
 path for the Agent-owned event/effect journals. The packaged client supplies both paths from the
 application-support directory. It does not put raw credentials in arguments, protocol messages, or

@@ -5,22 +5,18 @@ use std::{
     time::Duration,
 };
 
-use async_openai::{
-    Client,
-    config::Config,
-    error::OpenAIError,
-    types::chat::{
-        ChatCompletionMessageToolCall, ChatCompletionMessageToolCalls,
-        ChatCompletionRequestAssistantMessage, ChatCompletionRequestMessage,
-        ChatCompletionRequestSystemMessage, ChatCompletionRequestToolMessage,
-        ChatCompletionRequestUserMessage, ChatCompletionStreamOptions, ChatCompletionTool,
-        ChatCompletionTools, CreateChatCompletionRequest, CreateChatCompletionRequestArgs,
-        FinishReason, FunctionCall, FunctionObject,
-    },
+use async_openai::types::chat::{
+    ChatCompletionMessageToolCall, ChatCompletionMessageToolCalls,
+    ChatCompletionRequestAssistantMessage, ChatCompletionRequestMessage,
+    ChatCompletionRequestSystemMessage, ChatCompletionRequestToolMessage,
+    ChatCompletionRequestUserMessage, ChatCompletionStreamOptions, ChatCompletionTool,
+    ChatCompletionTools, CreateChatCompletionRequestArgs, CreateChatCompletionStreamResponse,
+    FinishReason, FunctionCall, FunctionObject,
 };
-use futures::{StreamExt, stream};
-use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
-use secrecy::{ExposeSecret, SecretString};
+use eventsource_stream2::Eventsource;
+use futures::{StreamExt, TryStreamExt, future, stream};
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
+use secrecy::ExposeSecret;
 
 use crate::cancellation::AgentCancellationToken;
 
@@ -41,7 +37,8 @@ pub struct OpenAiCompatibleProvider {
     capabilities: ModelProviderCapabilities,
     budget: UsageBudget,
     http_client: reqwest::Client,
-    config: ExplicitOpenAiConfig,
+    endpoint: String,
+    authorization: Option<HeaderValue>,
 }
 
 impl OpenAiCompatibleProvider {
@@ -64,8 +61,8 @@ impl OpenAiCompatibleProvider {
         credentials: &dyn CredentialResolver,
         api_base: String,
     ) -> Result<Self, ProviderConfigError> {
-        let (api_key, authorization) = match config.auth.mode {
-            ProviderAuthMode::None => (SecretString::from(String::new()), None),
+        let authorization = match config.auth.mode {
+            ProviderAuthMode::None => None,
             ProviderAuthMode::BearerToken => {
                 let reference = config
                     .auth
@@ -79,7 +76,7 @@ impl OpenAiCompatibleProvider {
                     HeaderValue::from_str(&format!("Bearer {}", value.expose_secret()))
                         .map_err(|_| ProviderConfigError::CredentialStoreUnavailable)?;
                 authorization.set_sensitive(true);
-                (value, Some(authorization))
+                Some(authorization)
             }
         };
         let model = config.model.clone();
@@ -94,12 +91,8 @@ impl OpenAiCompatibleProvider {
             capabilities,
             budget,
             http_client,
-            config: ExplicitOpenAiConfig {
-                api_base,
-                api_key,
-                authorization,
-                idempotency_key: None,
-            },
+            endpoint: format!("{api_base}/chat/completions"),
+            authorization,
         })
     }
 
@@ -145,7 +138,7 @@ impl OpenAiCompatibleProvider {
     fn make_request(
         &self,
         request: &ModelRequest,
-    ) -> Result<(CreateChatCompletionRequest, HashMap<String, String>), ProviderFailure> {
+    ) -> Result<(reqwest::RequestBuilder, HashMap<String, String>), ProviderFailure> {
         self.budget.validate_request(request)?;
         if !request.tools.is_empty() && !self.capabilities.supports_tools {
             return Err(ProviderFailure::new(
@@ -173,8 +166,15 @@ impl OpenAiCompatibleProvider {
                 ModelEffectState::None,
             ));
         }
+        let mut post = self
+            .http_client
+            .post(&self.endpoint)
+            .header(ACCEPT, "text/event-stream");
+        if let Some(value) = &self.authorization {
+            post = post.header(AUTHORIZATION, value);
+        }
         if let Some(key) = request.idempotency_key.as_deref() {
-            HeaderValue::from_str(key).map_err(|_| {
+            let value = HeaderValue::from_str(key).map_err(|_| {
                 ProviderFailure::new(
                     ProviderFailureKind::InvalidRequest,
                     "provider idempotency key is invalid",
@@ -182,6 +182,7 @@ impl OpenAiCompatibleProvider {
                     ModelEffectState::None,
                 )
             })?;
+            post = post.header("idempotency-key", value);
         }
         let tool_names = request
             .tools
@@ -262,7 +263,7 @@ impl OpenAiCompatibleProvider {
                 ModelEffectState::None,
             )
         })?;
-        Ok((body, alias_to_original))
+        Ok((post.json(&body), alias_to_original))
     }
 }
 
@@ -288,18 +289,9 @@ impl ModelProvider for OpenAiCompatibleProvider {
         request: ModelRequest,
         cancellation: AgentCancellationToken,
     ) -> ProviderEventStream {
-        let result = self.make_request(&request);
-        let mut config = self.config.clone();
-        config.idempotency_key = request.idempotency_key.clone().and_then(|key| {
-            HeaderValue::from_str(&key).ok().map(|mut value| {
-                value.set_sensitive(false);
-                value
-            })
-        });
-        let client = Client::build(self.http_client.clone(), config);
-        match result {
-            Ok((request_body, tool_aliases)) => Box::pin(stream::unfold(
-                OpenAiStreamState::new(client, request_body, request, cancellation, tool_aliases),
+        match self.make_request(&request) {
+            Ok((post, tool_aliases)) => Box::pin(stream::unfold(
+                OpenAiStreamState::new(post, request, cancellation, tool_aliases),
                 |state| async move { state.next().await },
             )),
             Err(error) => Box::pin(stream::once(async move { Err(error) })),
@@ -390,53 +382,35 @@ fn invalid_history() -> ProviderFailure {
     )
 }
 
-#[derive(Clone)]
-struct ExplicitOpenAiConfig {
-    api_base: String,
-    api_key: SecretString,
-    authorization: Option<HeaderValue>,
-    idempotency_key: Option<HeaderValue>,
-}
+type ChatStream =
+    stream::BoxStream<'static, Result<CreateChatCompletionStreamResponse, ProviderFailure>>;
 
-impl Config for ExplicitOpenAiConfig {
-    fn headers(&self) -> HeaderMap {
-        let mut headers = HeaderMap::new();
-        if let Some(authorization) = &self.authorization {
-            headers.insert(AUTHORIZATION, authorization.clone());
-        }
-        if let Some(idempotency_key) = &self.idempotency_key {
-            headers.insert("idempotency-key", idempotency_key.clone());
-        }
-        headers
+async fn open_chat_stream(post: reqwest::RequestBuilder) -> Result<ChatStream, ProviderFailure> {
+    let response = post.send().await.map_err(|_| transport_failure())?;
+    if !response.status().is_success() {
+        return Err(http_failure(response.status()));
     }
-
-    fn url(&self, path: &str) -> String {
-        format!(
-            "{}/{path}",
-            self.api_base,
-            path = path.trim_start_matches('/')
-        )
-    }
-
-    fn query(&self) -> Vec<(&str, &str)> {
-        Vec::new()
-    }
-
-    fn api_base(&self) -> &str {
-        &self.api_base
-    }
-
-    fn api_key(&self) -> &SecretString {
-        &self.api_key
-    }
+    let events = response
+        .bytes_stream()
+        .eventsource()
+        .take_while(|item| future::ready(!matches!(item, Ok(event) if event.data == "[DONE]")))
+        .filter_map(|item| {
+            future::ready(match item {
+                Ok(event) if event.event == "keepalive" => None,
+                Ok(event) => {
+                    Some(serde_json::from_str(&event.data).map_err(|_| protocol_failure()))
+                }
+                Err(error) if error.is_transport() => Some(Err(transport_failure())),
+                Err(_) => Some(Err(protocol_failure())),
+            })
+        });
+    Ok(events.boxed())
 }
 
 struct OpenAiStreamState {
-    client: Client<ExplicitOpenAiConfig>,
-    request_body: Option<CreateChatCompletionRequest>,
     request: ModelRequest,
     cancellation: AgentCancellationToken,
-    stream: Option<async_openai::types::chat::ChatCompletionResponseStream>,
+    stream: ChatStream,
     queued: VecDeque<Result<ModelEvent, ProviderFailure>>,
     finish_reason: Option<ModelFinishReason>,
     started: bool,
@@ -454,18 +428,15 @@ struct WireToolName {
 
 impl OpenAiStreamState {
     fn new(
-        client: Client<ExplicitOpenAiConfig>,
-        request_body: CreateChatCompletionRequest,
+        post: reqwest::RequestBuilder,
         request: ModelRequest,
         cancellation: AgentCancellationToken,
         tool_aliases: HashMap<String, String>,
     ) -> Self {
         Self {
-            client,
-            request_body: Some(request_body),
             request,
             cancellation,
-            stream: None,
+            stream: stream::once(open_chat_stream(post)).try_flatten().boxed(),
             queued: VecDeque::new(),
             finish_reason: None,
             started: false,
@@ -496,41 +467,7 @@ impl OpenAiStreamState {
                 let failure = self.deadline_failure();
                 return Some((Err(failure), self));
             }
-            if !self.started {
-                self.started = true;
-                let request = self
-                    .request_body
-                    .take()
-                    .expect("stream request starts once");
-                let client = self.client.clone();
-                let stream_future = async move { client.chat().create_stream(request).await };
-                let result = tokio::select! {
-                    biased;
-                    _ = self.cancellation.cancelled() => {
-                        let failure = self.cancel_failure();
-                        return Some((Err(failure), self));
-                    }
-                    _ = wait_until(self.request.deadline) => {
-                        let failure = self.deadline_failure();
-                        return Some((Err(failure), self));
-                    }
-                    result = stream_future => result,
-                };
-                match result {
-                    Ok(stream) => self.stream = Some(stream),
-                    Err(error) => {
-                        let failure = map_openai_error(error);
-                        self.ended = true;
-                        return Some((Err(failure), self));
-                    }
-                }
-                continue;
-            }
-
-            let Some(stream) = self.stream.as_mut() else {
-                self.ended = true;
-                return Some((Err(protocol_failure()), self));
-            };
+            self.started = true;
             let item = tokio::select! {
                 biased;
                 _ = self.cancellation.cancelled() => {
@@ -541,7 +478,7 @@ impl OpenAiStreamState {
                     let failure = self.deadline_failure();
                     return Some((Err(failure), self));
                 }
-                item = stream.next() => item,
+                item = self.stream.next() => item,
             };
             match item {
                 Some(Ok(response)) => {
@@ -558,10 +495,10 @@ impl OpenAiStreamState {
                         return Some((Err(protocol_failure()), self));
                     }
                     for choice in response.choices {
-                        if let Some(content) = choice.delta.content {
-                            if !content.is_empty() {
-                                self.queued.push_back(Ok(ModelEvent::TextDelta(content)));
-                            }
+                        if let Some(content) = choice.delta.content
+                            && !content.is_empty()
+                        {
+                            self.queued.push_back(Ok(ModelEvent::TextDelta(content)));
                         }
                         for tool in choice.delta.tool_calls.unwrap_or_default() {
                             let function = tool.function;
@@ -594,16 +531,8 @@ impl OpenAiStreamState {
                         return Some((event, self));
                     }
                 }
-                Some(Err(error)) => {
+                Some(Err(failure)) => {
                     self.ended = true;
-                    let mut failure = map_openai_error(error);
-                    failure.effect_state = ModelEffectState::Uncertain;
-                    if let Some(usage) = self.queued.iter().find_map(|event| match event {
-                        Ok(ModelEvent::Usage(usage)) => Some(*usage),
-                        _ => None,
-                    }) {
-                        failure.usage = Some(usage);
-                    }
                     return Some((Err(failure), self));
                 }
                 None => {
@@ -696,57 +625,49 @@ fn map_finish_reason(reason: FinishReason) -> ModelFinishReason {
     }
 }
 
-fn map_openai_error(error: OpenAIError) -> ProviderFailure {
-    match error {
-        OpenAIError::ApiError(response) => match response.status_code.as_u16() {
-            401 | 403 => ProviderFailure::new(
-                ProviderFailureKind::Authentication,
-                "provider authentication failed",
-                false,
-                ModelEffectState::None,
-            ),
-            429 => ProviderFailure::new(
-                ProviderFailureKind::RateLimited,
-                "provider rate limit was reached",
-                true,
-                ModelEffectState::None,
-            )
-            .with_retry_after(Duration::from_secs(1)),
-            400 | 404 | 422 => ProviderFailure::new(
-                ProviderFailureKind::InvalidRequest,
-                "provider rejected the request",
-                false,
-                ModelEffectState::None,
-            ),
-            500..=599 => ProviderFailure::new(
-                ProviderFailureKind::TransientUnavailable,
-                "provider is temporarily unavailable",
-                true,
-                ModelEffectState::Uncertain,
-            ),
-            _ => ProviderFailure::new(
-                ProviderFailureKind::TransientUnavailable,
-                "provider request failed",
-                false,
-                ModelEffectState::Uncertain,
-            ),
-        },
-        OpenAIError::Reqwest(_) => ProviderFailure::new(
-            ProviderFailureKind::TransientUnavailable,
-            "provider transport is unavailable",
-            true,
-            ModelEffectState::Uncertain,
-        ),
-        OpenAIError::InvalidArgument(_) => ProviderFailure::new(
-            ProviderFailureKind::InvalidRequest,
-            "provider request is invalid",
+fn http_failure(status: reqwest::StatusCode) -> ProviderFailure {
+    match status.as_u16() {
+        401 | 403 => ProviderFailure::new(
+            ProviderFailureKind::Authentication,
+            "provider authentication failed",
             false,
             ModelEffectState::None,
         ),
-        OpenAIError::JSONDeserialize(_, _) | OpenAIError::StreamError(_) => protocol_failure(),
-        #[allow(unreachable_patterns)]
-        _ => protocol_failure(),
+        429 => ProviderFailure::new(
+            ProviderFailureKind::RateLimited,
+            "provider rate limit was reached",
+            true,
+            ModelEffectState::None,
+        )
+        .with_retry_after(Duration::from_secs(1)),
+        400 | 404 | 422 => ProviderFailure::new(
+            ProviderFailureKind::InvalidRequest,
+            "provider rejected the request",
+            false,
+            ModelEffectState::None,
+        ),
+        500..=599 => ProviderFailure::new(
+            ProviderFailureKind::TransientUnavailable,
+            "provider is temporarily unavailable",
+            true,
+            ModelEffectState::Uncertain,
+        ),
+        _ => ProviderFailure::new(
+            ProviderFailureKind::TransientUnavailable,
+            "provider request failed",
+            false,
+            ModelEffectState::Uncertain,
+        ),
     }
+}
+
+fn transport_failure() -> ProviderFailure {
+    ProviderFailure::new(
+        ProviderFailureKind::TransientUnavailable,
+        "provider transport is unavailable",
+        true,
+        ModelEffectState::Uncertain,
+    )
 }
 
 fn protocol_failure() -> ProviderFailure {
@@ -769,6 +690,7 @@ mod tests {
     };
 
     use futures::StreamExt;
+    use secrecy::SecretString;
     use serde_json::{Value, json};
 
     use super::*;
@@ -808,8 +730,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn actual_sdk_streams_text_split_tool_calls_and_usage() {
+    async fn bom_prefixed_stream_preserves_text_split_tool_calls_and_usage() {
         let body = concat!(
+            "\u{feff}",
             "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"fixture-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Found it. \"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"fixture-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-next\",\"type\":\"function\",\"function\":{\"name\":\"vityo_tool_\",\"arguments\":\"{\\\"path\\\":\\\"\"}}]},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"fixture-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"00000000\",\"arguments\":\"src/main.sty\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
@@ -825,6 +748,7 @@ mod tests {
         )
         .unwrap();
         let mut request = request();
+        request.idempotency_key = Some("fixture-id".to_owned());
         request.messages.extend([
             ModelMessage::assistant_tool_calls(vec![ModelToolCall {
                 id: "call-previous".to_owned(),
@@ -861,6 +785,11 @@ mod tests {
 
         let received = await_request(received).await;
         server.join().unwrap();
+        assert!(received.starts_with("POST /v1/chat/completions "));
+        assert_eq!(
+            header_value(&received, "idempotency-key").as_deref(),
+            Some("fixture-id")
+        );
         assert!(header_value(&received, "authorization").is_none());
         let request_body = request_body(&received);
         let messages = request_body["messages"].as_array().unwrap();
@@ -944,7 +873,10 @@ mod tests {
 
         let (endpoint, _received, server) = fixture(
             503,
-            format!("{{\"error\":\"{} secret prompt\"}}", SYNTHETIC_TOKEN.as_str()),
+            format!(
+                "{{\"error\":\"{} secret prompt\"}}",
+                SYNTHETIC_TOKEN.as_str()
+            ),
             None,
         );
         let provider = OpenAiCompatibleProvider::new_for_loopback_fixture(
